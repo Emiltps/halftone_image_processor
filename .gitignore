@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+out/
+*.log
+.DS_Store
+
+# Secrets and machine-specific settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
