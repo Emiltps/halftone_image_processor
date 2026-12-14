@@ -20,9 +20,10 @@ const test = base.extend({
 
 const preview = (page: Page) => page.getByRole('img', { name: 'Halftone preview' });
 
-/** A short code that changes when the preview does. */
+/** A short code that changes when the preview does. Waits for a pending change to be drawn, which can take a while in CI. */
 const fingerprint = (page: Page) =>
-  preview(page).evaluate((canvas: HTMLCanvasElement) => {
+  preview(page).evaluate(async (canvas: HTMLCanvasElement) => {
+    await new Promise(requestAnimationFrame);
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
     let hash = 0;
     for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]!) | 0;
