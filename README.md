@@ -2,11 +2,15 @@
 
 Turn images into layered halftone dots, in CMYK or your own ink colours, and export them as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
 
+**[Open the app](https://emiltps.github.io/halftone_image_processor/)**
+
 ![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
 
 ## Get started
 
-You need [Node.js](https://nodejs.org) 24 or newer.
+To use the app, [open it in your browser](https://emiltps.github.io/halftone_image_processor/). There is nothing to install.
+
+To run it yourself, or to use the command line, you need [Node.js](https://nodejs.org) 24 or newer.
 
 ```sh
 git clone https://github.com/Emiltps/halftone_image_processor.git
