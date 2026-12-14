@@ -86,6 +86,35 @@ it('converts a folder and writes separate inks', async () => {
   ]);
 });
 
+it('writes a PNG at the requested width', async () => {
+  const target = join(folder, 'a.png');
+  const { code } = await run(await writeImage('photo.png'), '-o', target, '--width', '900');
+  expect(code).toBe(0);
+  expect(await sharp(target).metadata()).toMatchObject({ format: 'png', width: 900, height: 600 });
+});
+
+it('leaves out the paper when asked', async () => {
+  const image = await writeImage('photo.png');
+  const isOpaque = async (...args: string[]) => {
+    const target = join(folder, 'a.png');
+    await run(image, '-o', target, '--force', ...args);
+    return (await sharp(target).stats()).isOpaque;
+  };
+  expect(await isOpaque()).toBe(true);
+  expect(await isOpaque('--transparent')).toBe(false);
+});
+
+it('converts a folder to JPG, with paper behind separate inks', async () => {
+  await writeImage('one.png');
+  const out = join(folder, 'out');
+  const { code } = await run(folder, '-o', out, '--format', 'jpg', '--separate', '--inks', 'cyan');
+  expect(code).toBe(0);
+  expect((await readdir(out)).sort()).toEqual(['one-cyan.jpg', 'one.jpg']);
+  expect(await sharp(join(out, 'one.jpg')).metadata()).toMatchObject({ format: 'jpeg', width: 120, height: 80 });
+  // JPG would turn missing paper black.
+  expect((await sharp(join(out, 'one-cyan.jpg')).stats()).channels[0]!.max).toBe(255);
+});
+
 it('overwrites only with --force', async () => {
   const image = await writeImage('a.png');
   const target = join(folder, 'a.svg');
@@ -113,6 +142,12 @@ it.each([
   [['--contrast', '3'], 'contrast must be between'],
   [['--crop', '0,0,1'], '--crop needs 4 values for left,top,width,height'],
   [['--crop', '0.5,0,1,1'], 'Crop must stay inside the image'],
+  [['--format', 'bmp'], 'Unknown format "bmp"'],
+  [['-o', 'a.gif'], 'must end in .svg, .png or .jpg'],
+  [['-o', 'a.png', '--format', 'jpg'], 'must end in .jpg'],
+  [['--width', '500'], '--width is only for PNG and JPG'],
+  [['--format', 'png', '--width', '50000'], 'Width must be a whole number'],
+  [['--format', 'jpg', '--transparent'], 'JPG cannot be transparent'],
   [['--inks', 'teal'], 'Unknown ink "teal"'],
 ])('explains invalid options: %j', async (args, message) => {
   const { code, stderr } = await run(await writeImage('a.png'), ...args);

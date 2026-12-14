@@ -6,10 +6,12 @@ import {
   createHalftone,
   cropToPixels,
   DEFAULTS,
+  exportSize,
   INKS,
   resolveOptions,
   toSVG,
   type Crop,
+  type Halftone,
   type HalftoneInput,
   type Ink,
   type Raster,
@@ -17,14 +19,20 @@ import {
 
 const IMAGE_TYPES = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.gif', '.avif']);
 
-const HELP = `Turn images into layered CMYK halftone dots, exported as SVG.
+const FORMATS = ['svg', 'png', 'jpg'] as const;
+type Format = (typeof FORMATS)[number];
+
+const HELP = `Turn images into layered CMYK halftone dots, exported as SVG, PNG or JPG.
 
 Usage
-  npm run halftone -- <image> [-o <file.svg>] [options]
+  npm run halftone -- <image> [-o <file>] [options]
   npm run halftone -- <folder> -o <folder> [options]
 
 Options
   -o, --output <path>   Where to write. Default for one image: <name>-halftone.svg beside it
+      --format <type>   svg, png or jpg. Default: from the output file name, or svg
+      --width <px>      PNG or JPG width (default: twice the image, up to 2400 on the long edge)
+      --transparent     Leave out the paper in SVG and PNG
       --brightness <n>  Lighten or darken midtones, -1 to 1 (default ${DEFAULTS.brightness})
       --contrast <n>    Strengthen or flatten tones, -1 to 1 (default ${DEFAULTS.contrast})
       --crop <list>     Part to keep: left,top,width,height as fractions from 0 to 1
@@ -37,7 +45,7 @@ Options
       --inks <list>     Inks to use, such as cyan,black (default all)
       --paper <hex>     Paper colour (default ${DEFAULTS.paper})
       --max-size <px>   Shrink the long edge to this first (default 1600)
-      --separate        Also write one SVG per ink
+      --separate        Also write one file per ink
       --force           Overwrite existing files
   -h, --help            Show this help
 
@@ -75,6 +83,19 @@ async function loadImage(path: string, maxSize: number, crop?: Crop): Promise<Ra
   return { width: info.width, height: info.height, data };
 }
 
+/** Render at the final size, so dots stay sharp however large it is. */
+async function renderFile(halftone: Halftone, format: Format, width: number | undefined, paper: boolean, ink?: Ink) {
+  // Only JPG needs paper behind a single ink, because it cannot be transparent.
+  const svg = toSVG(halftone, { paper: format === 'jpg' || (paper && !ink), ...(ink && { inks: [ink] }) });
+  if (format === 'svg') return svg;
+  const size = exportSize(halftone, width);
+  const picture = sharp(Buffer.from(svg), {
+    density: Math.max(1, (72 * size.width) / halftone.width),
+    unlimited: true,
+  }).resize(size.width, size.height, { fit: 'fill' });
+  return format === 'png' ? picture.png().toBuffer() : picture.jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
+}
+
 async function exists(path: string): Promise<boolean> {
   return access(path).then(
     () => true,
@@ -99,6 +120,9 @@ async function main(): Promise<void> {
       inks: { type: 'string' },
       paper: { type: 'string' },
       'max-size': { type: 'string', default: '1600' },
+      format: { type: 'string' },
+      width: { type: 'string' },
+      transparent: { type: 'boolean', default: false },
       separate: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -152,27 +176,49 @@ async function main(): Promise<void> {
     throw new Error('--max-size must be a whole number above 0');
   }
 
+  const named = values.output && extname(values.output).slice(1).toLowerCase().replace('jpeg', 'jpg');
+  const isFormat = (value: string | undefined): value is Format => FORMATS.includes(value as Format);
+  const requested = values.format?.toLowerCase().replace('jpeg', 'jpg');
+  if (requested !== undefined && !isFormat(requested)) {
+    throw new Error(`Unknown format "${values.format}". Use ${FORMATS.join(', ')}.`);
+  }
+
   // Work out every output path first, so problems show up before any writing.
   const isFolder = (await stat(input).catch(() => {
     throw new Error(`Cannot find "${input}"`);
   })).isDirectory();
+  const format = requested ?? (!isFolder && isFormat(named) ? named : 'svg');
   const jobs: { source: string; target: string }[] = [];
   if (isFolder) {
     if (!values.output) throw new Error('Give an output folder with -o when the input is a folder');
     for (const name of (await readdir(input)).sort()) {
       const extension = extname(name);
       if (name.startsWith('.') || !IMAGE_TYPES.has(extension.toLowerCase())) continue;
-      jobs.push({ source: join(input, name), target: join(values.output, `${basename(name, extension)}.svg`) });
+      jobs.push({ source: join(input, name), target: join(values.output, `${basename(name, extension)}.${format}`) });
     }
     if (jobs.length === 0) throw new Error(`No images found in "${input}"`);
   } else {
-    const fallback = join(dirname(input), `${basename(input, extname(input))}-halftone.svg`);
+    const fallback = join(dirname(input), `${basename(input, extname(input))}-halftone.${format}`);
     const target = values.output ?? fallback;
-    if (extname(target).toLowerCase() !== '.svg') throw new Error('The output file must end in .svg');
+    if (values.output && named !== format) {
+      throw new Error(
+        requested
+          ? `The output file must end in .${format} to match --format`
+          : 'The output file must end in .svg, .png or .jpg',
+      );
+    }
     jobs.push({ source: input, target });
   }
+  const outputWidth = values.width ? toNumber('width', values.width) : undefined;
+  if (outputWidth !== undefined && format === 'svg') {
+    throw new Error('--width is only for PNG and JPG. SVG can be scaled to any size.');
+  }
+  if (values.transparent && format === 'jpg') throw new Error('JPG cannot be transparent. Use PNG or SVG.');
 
-  const inkTarget = (target: string, ink: Ink) => `${target.slice(0, -4)}-${ink}.svg`;
+  const inkTarget = (target: string, ink: Ink) => {
+    const extension = extname(target);
+    return `${target.slice(0, -extension.length)}-${ink}${extension}`;
+  };
   const planned = new Set<string>();
   for (const { target } of jobs) {
     for (const path of [target, ...(values.separate ? inks.map((ink) => inkTarget(target, ink)) : [])]) {
@@ -192,15 +238,18 @@ async function main(): Promise<void> {
       throw new Error(`Cannot read "${source}": ${error.message}`);
     });
     const halftone = createHalftone(image, options);
+    const render = (ink?: Ink) => renderFile(halftone, format, outputWidth, !values.transparent, ink);
+    const main = await render();
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, toSVG(halftone), { flag });
+    await writeFile(target, main, { flag });
     if (values.separate) {
       for (const ink of inks) {
-        await writeFile(inkTarget(target, ink), toSVG(halftone, { inks: [ink], paper: false }), { flag });
+        await writeFile(inkTarget(target, ink), await render(ink), { flag });
       }
     }
     const dots = halftone.layers.reduce((sum, layer) => sum + layer.dots.length, 0);
-    console.log(`${target} (${image.width} x ${image.height}, ${dots.toLocaleString('en')} dots)`);
+    const size = format === 'svg' ? image : exportSize(halftone, outputWidth);
+    console.log(`${target} (${size.width} x ${size.height}, ${dots.toLocaleString('en')} dots)`);
   }
 }
 
