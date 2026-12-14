@@ -223,14 +223,16 @@ document.addEventListener('drop', (event) => {
 
 // Downloads
 
-function download(svg: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+function download(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+const svgFile = (svg: string) => new Blob([svg], { type: 'image/svg+xml' });
 
 /** Apply a pending change first, so the file always matches the controls. */
 function currentHalftone(): Halftone {
@@ -242,12 +244,26 @@ function currentHalftone(): Halftone {
 }
 
 $('#download').addEventListener('click', () => {
-  download(toSVG(currentHalftone()), `${imageName}-halftone.svg`);
+  download(svgFile(toSVG(currentHalftone())), `${imageName}-halftone.svg`);
+});
+$('#download-jpg').addEventListener('click', () => {
+  currentHalftone();
+  // Keep the name now, in case another image is opened while this one encodes.
+  const name = `${imageName}-halftone.jpg`;
+  errorText.textContent = '';
+  preview.toBlob(
+    (file) => {
+      if (file) download(file, name);
+      else errorText.textContent = 'Your browser could not create the JPG. Try a smaller image.';
+    },
+    'image/jpeg',
+    0.92,
+  );
 });
 $('#download-inks').addEventListener('click', () => {
   const current = currentHalftone();
   for (const { ink } of current.layers) {
-    download(toSVG(current, { inks: [ink], paper: false }), `${imageName}-${ink}.svg`);
+    download(svgFile(toSVG(current, { inks: [ink], paper: false })), `${imageName}-${ink}.svg`);
   }
 });
 
