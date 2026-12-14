@@ -39,6 +39,10 @@ Follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope)
 
 This repository is public, and its history is permanent. Do not commit secrets, personal photos, images you have no right to share, or paths from your own computer. `out/` is ignored, so use it for experiments.
 
+## Maintainers: publishing
+
+Merging to `main` publishes the app to <https://emiltps.github.io/halftone_image_processor/> once all checks pass. This needs Settings > Pages > Source set to GitHub Actions.
+
 ## Maintainers: protect main
 
 After CI has run once, go to Settings > Rules > Rulesets on GitHub and add a branch ruleset for the default branch. Set enforcement to Active, then turn on:
