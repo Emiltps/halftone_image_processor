@@ -4,10 +4,12 @@ import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import {
   createHalftone,
+  cropToPixels,
   DEFAULTS,
   INKS,
   resolveOptions,
   toSVG,
+  type Crop,
   type HalftoneInput,
   type Ink,
   type Raster,
@@ -23,6 +25,9 @@ Usage
 
 Options
   -o, --output <path>   Where to write. Default for one image: <name>-halftone.svg beside it
+      --brightness <n>  Lighten or darken midtones, -1 to 1 (default ${DEFAULTS.brightness})
+      --contrast <n>    Strengthen or flatten tones, -1 to 1 (default ${DEFAULTS.contrast})
+      --crop <list>     Part to keep: left,top,width,height as fractions from 0 to 1
       --cell <px>       Distance between dots (default ${DEFAULTS.cellSize})
       --scale <n>       Dot size multiplier (default ${DEFAULTS.dotScale})
       --min-dot <px>    Leave out dots with a smaller radius (default ${DEFAULTS.minDot})
@@ -35,6 +40,8 @@ Options
       --separate        Also write one SVG per ink
       --force           Overwrite existing files
   -h, --help            Show this help
+
+Join negative values with =, such as --brightness=-0.2
 `;
 
 function toNumber(name: string, value: string): number {
@@ -45,17 +52,21 @@ function toNumber(name: string, value: string): number {
   return number;
 }
 
-function toList(name: string, value: string): string[] {
+function toList(name: string, value: string, parts = 'C,M,Y,K'): string[] {
   const items = value.split(',').map((item) => item.trim());
   if (items.length !== INKS.length) {
-    throw new Error(`--${name} needs 4 values for C,M,Y,K, got ${items.length}`);
+    throw new Error(`--${name} needs 4 values for ${parts}, got ${items.length}`);
   }
   return items;
 }
 
-async function loadImage(path: string, maxSize: number): Promise<Raster> {
-  const { data, info } = await sharp(path)
-    .autoOrient()
+async function loadImage(path: string, maxSize: number, crop?: Crop): Promise<Raster> {
+  const source = sharp(path).autoOrient();
+  if (crop) {
+    const { width, height } = (await source.metadata()).autoOrient;
+    source.extract(cropToPixels(width, height, crop));
+  }
+  const { data, info } = await source
     .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
     .toColourspace('srgb')
     .ensureAlpha()
@@ -76,6 +87,9 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       output: { type: 'string', short: 'o' },
+      brightness: { type: 'string' },
+      contrast: { type: 'string' },
+      crop: { type: 'string' },
       cell: { type: 'string' },
       scale: { type: 'string' },
       'min-dot': { type: 'string' },
@@ -109,6 +123,8 @@ async function main(): Promise<void> {
   }
 
   const settings: HalftoneInput = { inks: {} };
+  if (values.brightness) settings.brightness = toNumber('brightness', values.brightness);
+  if (values.contrast) settings.contrast = toNumber('contrast', values.contrast);
   if (values.cell) settings.cellSize = toNumber('cell', values.cell);
   if (values.scale) settings.dotScale = toNumber('scale', values.scale);
   if (values['min-dot']) settings.minDot = toNumber('min-dot', values['min-dot']);
@@ -123,6 +139,13 @@ async function main(): Promise<void> {
   });
   const options = resolveOptions(settings);
   const inks = INKS.filter((ink) => options.inks[ink].enabled);
+
+  let crop: Crop | undefined;
+  if (values.crop) {
+    const [x, y, width, height] = toList('crop', values.crop, 'left,top,width,height').map((v) => toNumber('crop', v));
+    crop = { x: x!, y: y!, width: width!, height: height! };
+    cropToPixels(1, 1, crop); // Reports an invalid crop before any image is read.
+  }
 
   const maxSize = toNumber('max-size', values['max-size']);
   if (!Number.isInteger(maxSize) || maxSize < 1) {
@@ -165,7 +188,7 @@ async function main(): Promise<void> {
 
   const flag = values.force ? 'w' : 'wx';
   for (const { source, target } of jobs) {
-    const image = await loadImage(source, maxSize).catch((error: Error) => {
+    const image = await loadImage(source, maxSize, crop).catch((error: Error) => {
       throw new Error(`Cannot read "${source}": ${error.message}`);
     });
     const halftone = createHalftone(image, options);

@@ -49,6 +49,27 @@ it('shrinks large images and applies camera rotation', async () => {
   expect(await readFile(target, 'utf8')).toContain('viewBox="0 0 25 50"');
 });
 
+it('crops the rotated image before shrinking it', async () => {
+  const target = join(folder, 'a.svg');
+  // Stored as 200 x 100, shown as 100 x 200.
+  const image = await writeImage('a.jpg', 200, 100, 6);
+  const { code } = await run(image, '-o', target, '--crop', '0,0.25,1,0.25', '--max-size', '80');
+  expect(code).toBe(0);
+  expect(await readFile(target, 'utf8')).toContain('viewBox="0 0 80 40"');
+});
+
+it('applies brightness and contrast', async () => {
+  const image = await writeImage('a.png');
+  const convert = async (name: string, ...args: string[]) => {
+    const target = join(folder, name);
+    expect((await run(image, '-o', target, ...args)).code).toBe(0);
+    return readFile(target, 'utf8');
+  };
+  const plain = await convert('plain.svg');
+  expect(await convert('dark.svg', '--brightness=-0.5')).not.toBe(plain);
+  expect(await convert('strong.svg', '--contrast', '0.5')).not.toBe(plain);
+});
+
 it('converts a folder and writes separate inks', async () => {
   await writeImage('one.png');
   await writeImage('two.jpg');
@@ -89,6 +110,9 @@ it.each([
   [['--cell', 'big'], '--cell must be a number'],
   [['--cell', '0'], 'cellSize must be between'],
   [['--angles', '1,2'], '--angles needs 4 values'],
+  [['--contrast', '3'], 'contrast must be between'],
+  [['--crop', '0,0,1'], '--crop needs 4 values for left,top,width,height'],
+  [['--crop', '0.5,0,1,1'], 'Crop must stay inside the image'],
   [['--inks', 'teal'], 'Unknown ink "teal"'],
 ])('explains invalid options: %j', async (args, message) => {
   const { code, stderr } = await run(await writeImage('a.png'), ...args);
