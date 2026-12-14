@@ -51,6 +51,34 @@ export function drawHalftone(canvas: HTMLCanvasElement, halftone: Halftone, opti
   plate.width = plate.height = 0;
 }
 
+/**
+ * Draw a halftone at a fixed size. One with another shape is centred on paper,
+ * as happens when an animation moves between different crops.
+ */
+export function drawFitted(canvas: HTMLCanvasElement, halftone: Halftone, size: Size): void {
+  const scaleX = size.width / halftone.width;
+  const scaleY = size.height / halftone.height;
+  const scale = Math.min(scaleX, scaleY);
+  // Images are whole pixels, so ignore differences in shape of about a pixel.
+  const fit = (full: number, length: number, pixel: number) =>
+    full - length * scale <= Math.max(2, pixel) ? full : Math.max(1, Math.round(length * scale));
+  const width = fit(size.width, halftone.width, scaleX);
+  const height = fit(size.height, halftone.height, scaleY);
+  if (width === size.width && height === size.height) {
+    drawHalftone(canvas, halftone, { size });
+    return;
+  }
+  const picture = document.createElement('canvas');
+  drawHalftone(picture, halftone, { size: { width, height } });
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = context(canvas);
+  ctx.fillStyle = halftone.paper;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(picture, Math.round((size.width - width) / 2), Math.round((size.height - height) / 2));
+  picture.width = picture.height = 0;
+}
+
 const DIAL_SIZE = 104;
 // Light in the middle, solid at the rim, so the dial shows every dot size.
 const DIAL_PLANE = {

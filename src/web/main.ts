@@ -1,27 +1,34 @@
 import {
   createHalftone,
+  createTween,
   cropToPixels,
   DEFAULTS,
   exportSize,
   findPalette,
+  frameAt,
   INKS,
   maxExportWidth,
+  mixCrop,
   PALETTE_ANGLES,
   PALETTE_SIZE,
   RISO_COLORS,
+  timelineLength,
   toSVG,
   type Crop,
   type Halftone,
   type HalftoneOptions,
   type InkOptions,
+  type Keyframe,
   type Raster,
   type Size,
 } from '../core/index.ts';
 import { createSample } from '../sample.ts';
 import { createCropper } from './crop.ts';
-import { $ } from './dom.ts';
+import { $, setText } from './dom.ts';
 import { createInkControl, type InkControl } from './inks.ts';
-import { drawHalftone } from './preview.ts';
+import { drawFitted, drawHalftone } from './preview.ts';
+import { createTimeline } from './timeline.ts';
+import { createVideo, videoSize } from './video.ts';
 
 /** Larger images are shrunk to this before screening, as in the CLI. */
 const MAX_EDGE = 1600;
@@ -34,7 +41,8 @@ const fileInput = $<HTMLInputElement>('#file');
 /** The opened image at full size. Crops are always taken from this. */
 let source: ImageBitmap | HTMLCanvasElement = sampleCanvas();
 let crop: Crop | null = null;
-let image: Raster = readSource();
+/** The picture behind the preview. */
+let image: Raster = readSource(crop);
 let imageName = 'sample';
 let options: HalftoneOptions = structuredClone(DEFAULTS);
 let halftone: Halftone;
@@ -48,13 +56,32 @@ function sampleCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-/** Read the cropped part of the source, shrunk if it is very large. */
-function readSource(): Raster {
-  const area = cropToPixels(source.width, source.height, crop ?? { x: 0, y: 0, width: 1, height: 1 });
-  const scale = Math.min(1, MAX_EDGE / Math.max(area.width, area.height));
+/** Size of a cropped part of the source, shrunk if it is very large. */
+function shrink({ width, height }: Size): Size {
+  const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+function pixelArea(part: Crop | null) {
+  return cropToPixels(source.width, source.height, part ?? { x: 0, y: 0, width: 1, height: 1 });
+}
+
+/**
+ * Read the cropped part of the source. A moving crop can start between pixels,
+ * because slow movement would otherwise jump from one pixel to the next.
+ */
+function readSource(part: Crop | null, moving = false): Raster {
+  const area =
+    part && moving
+      ? {
+          left: part.x * source.width,
+          top: part.y * source.height,
+          width: part.width * source.width,
+          height: part.height * source.height,
+        }
+      : pixelArea(part);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(area.width * scale));
-  canvas.height = Math.max(1, Math.round(area.height * scale));
+  Object.assign(canvas, shrink(area));
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, area.left, area.top, area.width, area.height, 0, 0, canvas.width, canvas.height);
@@ -83,8 +110,100 @@ function render(): void {
 }
 
 function scheduleRender(): void {
+  leaveAnimation();
   if (!frame) frame = requestAnimationFrame(render);
 }
+
+// Animation
+
+/** Whether the preview shows a moment of the animation instead of the current settings. */
+let animating = false;
+
+/** Returns a function that makes the halftone at a time, and reads the image again only when the crop moves. */
+function createAnimator(): (frames: Keyframe[], time: number) => { image: Raster; halftone: Halftone } {
+  let last: { key: string; source: typeof source; image: Raster } | null = null;
+  return (frames, time) => {
+    const { from, to, progress } = frameAt(frames, time);
+    const part = mixCrop(from.crop, to.crop, progress);
+    const moving = progress > 0 && JSON.stringify(from.crop) !== JSON.stringify(to.crop);
+    const key = JSON.stringify([part, moving]);
+    if (last?.key !== key || last.source !== source) last = { key, source, image: readSource(part, moving) };
+    return { image: last.image, halftone: createTween(last.image, from.options, to.options, progress) };
+  };
+}
+
+const animate = createAnimator();
+/** The first frame sets the shape of the whole animation. */
+const animationSize = (frames: Keyframe[]) => videoSize(shrink(pixelArea(frames[0]!.crop)));
+
+function showAnimation(frames: Keyframe[], time: number): void {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  clearTimeout(sizeTimer);
+  animating = true;
+  const { width, height } = image;
+  ({ image, halftone } = animate(frames, time));
+  drawFitted(preview, halftone, animationSize(frames));
+  stats.textContent = 'Showing the animation. Change a setting or choose a frame to go back to editing.';
+  if (image.width !== width || image.height !== height) syncExport();
+}
+
+/** Go back to the current settings after showing the animation. */
+function leaveAnimation(): void {
+  if (!animating) return;
+  animating = false;
+  timeline.pause();
+  image = readSource(crop);
+  syncExport();
+  scheduleRender();
+}
+
+function loadFrame(saved: Keyframe): void {
+  animating = false;
+  options = structuredClone(saved.options);
+  if (options.palette) palette = options.palette;
+  crop = saved.crop;
+  image = readSource(crop);
+  syncControls();
+  showCropper(false);
+  scheduleRender();
+}
+
+async function downloadVideo(
+  frames: Keyframe[],
+  onProgress: (done: number) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const name = imageName;
+  const size = animationSize(frames);
+  const animateVideo = createAnimator();
+  const { file, playsAnywhere } = await createVideo({
+    size,
+    length: timelineLength(frames),
+    draw: (canvas, time) => drawFitted(canvas, animateVideo(frames, time).halftone, size),
+    onProgress,
+    signal,
+  });
+  save(file, `${name}-halftone.mp4`);
+  return playsAnywhere ? '' : 'Saved. Your browser cannot make H.264 video, so some players may not open this file.';
+}
+
+const timeline = createTimeline($('#timeline'), {
+  capture: () => ({ options: structuredClone(options), crop: crop && { ...crop } }),
+  load: loadFrame,
+  show: showAnimation,
+  leave: leaveAnimation,
+  drawThumbnail(canvas, saved) {
+    const result = createHalftone(readSource(saved.crop), saved.options);
+    const scale = 176 / Math.max(result.width, result.height);
+    const size = {
+      width: Math.max(1, Math.round(result.width * scale)),
+      height: Math.max(1, Math.round(result.height * scale)),
+    };
+    drawHalftone(canvas, result, { size });
+  },
+  download: downloadVideo,
+});
 
 // Sliders
 
@@ -179,7 +298,10 @@ addInk.addEventListener('click', () => {
   const angle = PALETTE_ANGLES.find((a) => palette.every((ink) => ink.angle !== a)) ?? 0;
   usePalette([...palette, { color, angle, enabled: true }]);
 });
-$('#find-inks').addEventListener('click', () => usePalette(toPalette(findPalette(image, palette.length))));
+$('#find-inks').addEventListener('click', () => {
+  leaveAnimation();
+  usePalette(toPalette(findPalette(image, palette.length)));
+});
 
 function syncControls(): void {
   sliderKeys.forEach(syncSlider);
@@ -210,7 +332,9 @@ async function openFile(file: File): Promise<void> {
     if (source instanceof ImageBitmap) source.close();
     source = bitmap;
     crop = null;
-    image = readSource();
+    animating = false;
+    image = readSource(crop);
+    timeline.changeImage();
     showCropper(false);
     imageName = file.name.replace(/\.[^.]+$/, '') || 'image';
     scheduleRender();
@@ -248,7 +372,10 @@ const cropStart = $<HTMLButtonElement>('#crop-start');
 const cropRemove = $<HTMLButtonElement>('#crop-remove');
 
 function showCropper(open: boolean): void {
+  // The strip would leave little room for the image.
+  $('#timeline').hidden = open;
   if (open) {
+    leaveAnimation();
     preview.hidden = true;
     cropper.open(source, source.width, source.height, crop);
   } else {
@@ -264,7 +391,7 @@ function showCropper(open: boolean): void {
 
 function applyCrop(next: Crop | null): void {
   crop = next;
-  image = readSource();
+  image = readSource(crop);
   scheduleRender();
   showCropper(false);
   cropStart.focus();
@@ -305,14 +432,6 @@ let chosenWidth: number | null = null;
 
 function currentSize(): Size {
   return exportSize(image, chosenWidth ?? undefined);
-}
-
-/**
- * Leaving a size box refreshes the buttons in the middle of the click that
- * caused it. Safari drops the click if the text is replaced, even by the same.
- */
-function setText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
 }
 
 /** Refresh the export controls, leaving the box being typed in alone. */
@@ -390,6 +509,7 @@ async function createFile(result: Halftone, type: Format, size: Size, paper: boo
 }
 
 async function exportFiles(separate: boolean): Promise<void> {
+  timeline.pause();
   // Apply a pending change first, so the file always matches the controls.
   if (frame) {
     cancelAnimationFrame(frame);

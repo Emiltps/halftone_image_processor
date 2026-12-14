@@ -31,6 +31,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "mediabunny": "^1.66.7",
     "sharp": "^0.35.6"
   }
 }

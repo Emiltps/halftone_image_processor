@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Download, type Locator, type Page } from '@playwright/test';
+import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 import sharp from 'sharp';
 
 /** Opens the app, and fails the test if the page reports an error. */
@@ -286,8 +287,166 @@ test.describe('downloads', () => {
   });
 });
 
+test.describe('animation', () => {
+  const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+  const spacing = (page: Page) => page.getByRole('slider', { name: /^Spacing/ });
+  const cards = (page: Page) => page.getByRole('button', { name: /^Frame \d+$/ });
+  const scrubber = (page: Page) => page.getByRole('slider', { name: 'Time' });
+
+  /** Add one frame for each spacing. */
+  async function addFrames(page: Page, ...values: string[]): Promise<void> {
+    for (const value of values) {
+      await spacing(page).fill(value);
+      await button(page, 'Add frame').click();
+    }
+    await expect(cards(page)).toHaveCount(values.length);
+  }
+
+  test('frames bring back their settings and can be updated, moved and removed', async ({ page }) => {
+    await expect(button(page, 'Play')).toBeHidden();
+    await addFrames(page, '10', '20', '30');
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('5');
+
+    await button(page, 'Frame 1').click();
+    await expect(spacing(page)).toHaveValue('10');
+    await spacing(page).fill('12');
+    await button(page, 'Update frame').click();
+    await button(page, 'Frame 3').click();
+    await expect(spacing(page)).toHaveValue('30');
+
+    await button(page, 'Move earlier').click();
+    await expect(button(page, 'Frame 2')).toBeFocused();
+    // Times stay in place when frames move.
+    await expect(page.getByLabel('Seconds from frame 1 to frame 2')).toHaveValue('5');
+    await button(page, 'Frame 3').click();
+    await expect(spacing(page)).toHaveValue('20');
+
+    await button(page, 'Frame 2').click();
+    await button(page, 'Remove frame').click();
+    await expect(cards(page)).toHaveCount(2);
+    await button(page, 'Frame 1').click();
+    await expect(spacing(page)).toHaveValue('12');
+    await button(page, 'Frame 2').click();
+    await expect(spacing(page)).toHaveValue('20');
+  });
+
+  test('frames keep their own inks and crop', async ({ page }) => {
+    await button(page, 'Add frame').click();
+    await page.getByRole('radio', { name: 'My colours' }).check();
+    await page.getByRole('button', { name: 'Crop image' }).click();
+    await expect(page.locator('#timeline')).toBeHidden();
+    await page.getByRole('button', { name: 'Bottom right corner' }).focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await button(page, 'Add frame').click();
+
+    await button(page, 'Frame 1').click();
+    await expect(page.getByRole('radio', { name: 'CMYK' })).toBeChecked();
+    await expect(page.locator('#stats')).toContainText('960 × 720 px');
+    await button(page, 'Frame 2').click();
+    await expect(page.getByRole('radio', { name: 'My colours' })).toBeChecked();
+    await expect(page.locator('#stats')).toContainText('864 × 720 px');
+
+    // Crops belong to the old image.
+    await openImage(page, 300, 200);
+    await button(page, 'Frame 2').click();
+    await expect(page.locator('#stats')).toContainText('300 × 200 px');
+  });
+
+  test('the time slider shows settings between frames until something is edited', async ({ page }) => {
+    await addFrames(page, '10', '30');
+    await spacing(page).fill('20');
+    await expect(page.locator('#stats')).toContainText('SVG');
+    const between = await fingerprint(page);
+    await button(page, 'Frame 1').click();
+    await expect.poll(() => fingerprint(page)).not.toBe(between);
+    await scrubber(page).fill('1');
+    expect(await fingerprint(page)).toBe(between);
+    await expect(page.locator('#clock')).toHaveText('1.0 s / 2.0 s');
+
+    // Downloads match what is on screen.
+    const shown = (await download(page, 'Download SVG')).file.toString();
+    await spacing(page).fill('20');
+    await expect(page.locator('#stats')).toContainText('960 × 720 px');
+    expect((await download(page, 'Download SVG')).file.toString()).toBe(shown);
+  });
+
+  test('plays to the end and stops', async ({ page }) => {
+    await addFrames(page, '20', '30');
+    const last = await (async () => {
+      await expect(page.locator('#stats')).toContainText('SVG');
+      return fingerprint(page);
+    })();
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.5');
+    await button(page, 'Play').click();
+    await expect(page.locator('#clock')).toHaveText('0.5 s / 0.5 s');
+    await expect(button(page, 'Play')).toBeVisible();
+    expect(await fingerprint(page)).toBe(last);
+  });
+
+  test('keeps times within range', async ({ page }) => {
+    await addFrames(page, '20', '30');
+    const seconds = page.getByLabel('Seconds from frame 1 to frame 2');
+    await seconds.fill('0');
+    await expect(seconds).toHaveAttribute('aria-invalid', 'true');
+    await seconds.blur();
+    await expect(seconds).toHaveValue('0.1');
+    await expect(page.locator('#clock')).toContainText('/ 0.1 s');
+  });
+
+  test('downloads a video that can be cancelled', async ({ page }) => {
+    // Some test browsers are built without any video encoder.
+    const canEncode = await page.evaluate(async () => {
+      if (!('VideoEncoder' in window)) return false;
+      const size = { width: 1920, height: 1440, bitrate: 5e6, framerate: 30 };
+      const checks = ['avc1.640032', 'vp09.00.50.08', 'av01.0.12M.08'].map((codec) =>
+        VideoEncoder.isConfigSupported({ codec, ...size }).then(
+          ({ supported }) => supported,
+          () => false,
+        ),
+      );
+      return (await Promise.all(checks)).some(Boolean);
+    });
+    test.skip(!canEncode, 'This browser cannot encode video');
+    test.setTimeout(90_000);
+
+    await addFrames(page, '20', '40');
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('60');
+    await button(page, 'Download MP4').click();
+    await expect(page.locator('#video-status')).toContainText('% done');
+    await button(page, 'Cancel video').click();
+    await expect(button(page, 'Download MP4')).toBeVisible();
+    await expect(page.locator('#video-error')).toBeEmpty();
+
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.5');
+    const saved = page.waitForEvent('download', { timeout: 60_000 });
+    await button(page, 'Download MP4').click();
+    const result = await saved;
+    expect(result.suggestedFilename()).toBe('sample-halftone.mp4');
+    const input = new Input({
+      source: new BufferSource(new Uint8Array(await readFile(await result.path()))),
+      formats: ALL_FORMATS,
+    });
+    const track = (await input.getPrimaryVideoTrack())!;
+    expect([await track.getDisplayWidth(), await track.getDisplayHeight()]).toEqual([1920, 1440]);
+    // 15 steps and the last frame, at 30 a second.
+    expect((await track.computePacketStats()).packetCount).toBe(16);
+    expect(await input.computeDuration()).toBeCloseTo(16 / 30, 1);
+  });
+});
+
+test('explains when the browser cannot make videos', async ({ page }) => {
+  await page.evaluate(() => Reflect.deleteProperty(window, 'VideoEncoder'));
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Add frame' }).click();
+  await page.getByRole('button', { name: 'Download MP4' }).click();
+  await expect(page.locator('#video-error')).toContainText('could not make the video');
+  await expect(page.getByRole('button', { name: 'Download MP4' })).toBeEnabled();
+});
+
 test('fits a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(preview(page)).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add frame' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

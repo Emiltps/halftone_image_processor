@@ -23,6 +23,28 @@
       <p class="stats" id="stats"></p>
     </main>
 
+    <section class="timeline" id="timeline" aria-label="Animation">
+      <div class="timeline-row">
+        <button class="button" type="button" id="frame-add">Add frame</button>
+        <div class="frame-actions" id="frame-actions" hidden>
+          <button class="button" type="button" id="frame-update">Update frame</button>
+          <button class="button" type="button" id="frame-earlier">Move earlier</button>
+          <button class="button" type="button" id="frame-later">Move later</button>
+          <button class="button" type="button" id="frame-remove">Remove frame</button>
+        </div>
+        <p class="hint" id="timeline-hint">Save the current look as a frame, change the settings, then add another to animate between them.</p>
+      </div>
+      <ol class="frames" id="frames" hidden></ol>
+      <div class="timeline-row" id="playback" hidden>
+        <button class="button" type="button" id="play">Play</button>
+        <input type="range" id="scrubber" min="0" max="0" step="any" value="0" aria-label="Time" />
+        <span class="clock" id="clock"></span>
+        <button class="button primary" type="button" id="download-video">Download MP4</button>
+        <span class="clock" id="video-status" role="status"></span>
+      </div>
+      <p class="error" id="video-error" role="alert"></p>
+    </section>
+
     <form class="panel" id="panel">
       <header>
         <h1>Halftone</h1>
