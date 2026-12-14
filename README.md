@@ -1,6 +1,6 @@
 # Halftone Image Processor
 
-Turn images into layered halftone dots, in CMYK or your own ink colours and export them as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
+Turn images into layered halftone dots, in CMYK or your own ink colours, and export them as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
 
 ![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
 

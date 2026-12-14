@@ -19,10 +19,12 @@
     "halftone": "node src/cli/main.ts",
     "sample": "node scripts/sample.ts",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "typecheck": "tsc -p tsconfig.core.json && tsc",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
