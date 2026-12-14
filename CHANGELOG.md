@@ -1,0 +1,13 @@
+# Changelog
+
+Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+### Added
+
+- CMYK separation in linear light, with adjustable black
+- Halftone dots with an angle, colour and on/off setting for each ink
+- SVG export with one group per ink, or one file per ink
+- Command line tool for single images and folders
+- Browser app with live preview
