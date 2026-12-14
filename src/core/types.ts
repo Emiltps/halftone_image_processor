@@ -14,3 +14,51 @@ export interface Plane {
   height: number;
   data: Float32Array;
 }
+
+/** A round dot, in image pixels. */
+export interface Dot {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface InkOptions {
+  enabled: boolean;
+  /** Screen angle in degrees. */
+  angle: number;
+  /** Hex colour, such as #00aeef. */
+  color: string;
+}
+
+export interface HalftoneOptions {
+  /** Distance between dot centres, in image pixels. */
+  cellSize: number;
+  /** Multiplies every dot radius. 1 reproduces the original tone. */
+  dotScale: number;
+  /** Dots with a smaller radius than this are left out, in image pixels. */
+  minDot: number;
+  /** How much of the shared grey moves into black ink, 0 to 1. */
+  blackAmount: number;
+  /** Hex colour behind the dots. */
+  paper: string;
+  inks: Record<Ink, InkOptions>;
+}
+
+/** Options as callers supply them. Anything left out uses the default. */
+export type HalftoneInput = Partial<Omit<HalftoneOptions, 'inks'>> & {
+  inks?: Partial<Record<Ink, Partial<InkOptions>>>;
+};
+
+export interface Layer {
+  ink: Ink;
+  color: string;
+  dots: Dot[];
+}
+
+export interface Halftone {
+  width: number;
+  height: number;
+  paper: string;
+  /** Enabled inks only, in printing order. */
+  layers: Layer[];
+}
