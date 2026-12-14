@@ -12,6 +12,12 @@ function parseHex(color: string): RGB {
 const toHex = (rgb: RGB): string =>
   `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
 
+/** A colour part of the way between two others. */
+export function mixColors(a: string, b: string, t: number): string {
+  const to = parseHex(b);
+  return toHex(parseHex(a).map((v, c) => v + (to[c]! - v) * t) as RGB);
+}
+
 // Matching image colours to inks
 
 /** Colours along each side of the lookup cube. */
@@ -108,15 +114,26 @@ function smoothCube(cube: Float32Array, inks: number): Float32Array {
   return current;
 }
 
-// Most changes leave the inks alone, so keep the last cube.
-let cached: { key: string; cube: Float32Array } | null = null;
+/**
+ * Most changes leave the inks alone, so keep the last cubes. Two are needed
+ * while an animation moves from one palette to another.
+ */
+const cubes = new Map<string, Float32Array>();
+
+function cubeFor(colors: readonly string[]): Float32Array {
+  const key = colors.join();
+  const cube = cubes.get(key) ?? buildCube(colors);
+  // Adding it again marks it as the newest.
+  cubes.delete(key);
+  cubes.set(key, cube);
+  if (cubes.size > 2) cubes.delete(cubes.keys().next().value!);
+  return cube;
+}
 
 /** Split an image into one coverage plane for each ink colour. */
 export function separatePalette(image: Raster, colors: readonly string[]): Plane[] {
   const { width, height, data } = image;
-  const key = colors.join();
-  if (cached?.key !== key) cached = { key, cube: buildCube(colors) };
-  const { cube } = cached;
+  const cube = cubeFor(colors);
 
   const inks = colors.length;
   const planes = colors.map(() => new Float32Array(width * height));

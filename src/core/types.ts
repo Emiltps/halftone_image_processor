@@ -36,6 +36,8 @@ export interface InkOptions {
   angle: number;
   /** Hex colour, such as #00aeef. */
   color: string;
+  /** Share of the normal ink coverage, 0 to 1. Used to fade inks in and out. Defaults to 1. */
+  amount?: number;
 }
 
 export interface HalftoneOptions {
