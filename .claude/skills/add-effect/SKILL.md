@@ -9,7 +9,7 @@ Work from the core outwards, so both interfaces share one implementation.
 
 1. **Find where it fits.** The pipeline has four stages:
    - Adjustments, image to image: `src/core/adjust.ts`
-   - Colour split, image to ink planes: `src/core/color.ts`
+   - Colour split, image to ink planes: `src/core/color.ts` for CMYK, `src/core/palette.ts` for custom inks
    - Screening, plane to marks: `src/core/halftone.ts`
    - Output, marks to a file: `src/core/svg.ts`
 

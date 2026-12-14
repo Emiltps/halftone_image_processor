@@ -1,6 +1,6 @@
 # Halftone Image Processor
 
-Turns images into layered CMYK halftone dots as SVG. One core is shared by a browser app and a command line tool.
+Turns images into layered halftone dots, in CMYK or custom inks, as SVG, PNG or JPG. One core is shared by a browser app and a command line tool.
 
 ## Commands
 

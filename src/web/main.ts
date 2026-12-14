@@ -3,28 +3,28 @@ import {
   cropToPixels,
   DEFAULTS,
   exportSize,
+  findPalette,
   INKS,
   maxExportWidth,
+  PALETTE_ANGLES,
+  PALETTE_SIZE,
+  RISO_COLORS,
   toSVG,
   type Crop,
   type Halftone,
   type HalftoneOptions,
-  type Ink,
+  type InkOptions,
   type Raster,
   type Size,
 } from '../core/index.ts';
 import { createSample } from '../sample.ts';
 import { createCropper } from './crop.ts';
-import { drawDial, drawHalftone } from './preview.ts';
+import { $ } from './dom.ts';
+import { createInkControl, type InkControl } from './inks.ts';
+import { drawHalftone } from './preview.ts';
 
 /** Larger images are shrunk to this before screening, as in the CLI. */
 const MAX_EDGE = 1600;
-
-function $<T extends Element = HTMLElement>(selector: string, parent: ParentNode = document): T {
-  const element = parent.querySelector<T>(selector);
-  if (!element) throw new Error(`Missing element: ${selector}`);
-  return element;
-}
 
 const preview = $<HTMLCanvasElement>('#preview');
 const stats = $('#stats');
@@ -116,92 +116,81 @@ for (const key of sliderKeys) {
 const paperInput = $<HTMLInputElement>('#paper');
 paperInput.addEventListener('input', () => {
   options.paper = paperInput.value;
-  syncInks.forEach((sync) => sync());
+  inkControls.forEach((control) => control.sync());
   scheduleRender();
 });
 
-// Ink dials
+// Inks
 
-function createInkControl(ink: Ink): () => void {
-  const root = $('.ink', $<HTMLTemplateElement>('#ink-template').content.cloneNode(true) as DocumentFragment);
-  const dial = $<HTMLCanvasElement>('.dial', root);
-  const toggle = $<HTMLInputElement>('input[type=checkbox]', root);
-  const color = $<HTMLInputElement>('input[type=color]', root);
-  const name = ink[0]!.toUpperCase() + ink.slice(1);
-  $('.toggle span', root).textContent = name;
-  dial.setAttribute('aria-label', `${name} dot angle`);
-  color.setAttribute('aria-label', `${name} ink colour`);
+const defaultPalette = (): InkOptions[] => toPalette(RISO_COLORS.slice(0, 3));
+/** The custom inks, kept while CMYK is in use so they can be returned to. */
+let palette = defaultPalette();
+let inkControls: InkControl[] = [];
+const addInk = $<HTMLButtonElement>('#add-ink');
 
-  function sync(): void {
-    const settings = options.inks[ink];
-    toggle.checked = settings.enabled;
-    color.value = settings.color;
-    root.classList.toggle('off', !settings.enabled);
-    $('output', root).textContent = `${settings.angle}°`;
-    dial.setAttribute('aria-valuenow', String(settings.angle));
-    dial.setAttribute('aria-valuetext', `${settings.angle} degrees`);
-    drawDial(dial, settings.color, settings.angle, options.paper);
-  }
-
-  function update(change: Partial<HalftoneOptions['inks'][Ink]>): void {
-    Object.assign(options.inks[ink], change);
-    sync();
-    scheduleRender();
-  }
-
-  // A square grid looks the same every 90 degrees, so angles wrap at 90.
-  const setAngle = (angle: number) => update({ angle: ((Math.round(angle) % 90) + 90) % 90 });
-
-  const pointerAngle = (event: PointerEvent) => {
-    const box = dial.getBoundingClientRect();
-    const x = event.clientX - box.left - box.width / 2;
-    const y = event.clientY - box.top - box.height / 2;
-    return (Math.atan2(y, x) * 180) / Math.PI;
-  };
-  let grabbed: number | null = null;
-  dial.addEventListener('pointerdown', (event) => {
-    dial.setPointerCapture(event.pointerId);
-    grabbed = options.inks[ink].angle - pointerAngle(event);
-  });
-  dial.addEventListener('pointermove', (event) => {
-    if (grabbed !== null) setAngle(grabbed + pointerAngle(event));
-  });
-  dial.addEventListener('lostpointercapture', () => (grabbed = null));
-  dial.addEventListener('keydown', (event) => {
-    const { angle } = options.inks[ink];
-    const next: Record<string, number> = {
-      ArrowRight: angle + 1,
-      ArrowUp: angle + 1,
-      ArrowLeft: angle - 1,
-      ArrowDown: angle - 1,
-      PageUp: angle + 15,
-      PageDown: angle - 15,
-      Home: 0,
-      End: 89,
-    };
-    const target = next[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    setAngle(target);
-  });
-
-  toggle.addEventListener('change', () => update({ enabled: toggle.checked }));
-  color.addEventListener('input', () => update({ color: color.value }));
-  $('#inks').append(root);
-  return sync;
+function toPalette(colors: readonly string[]): InkOptions[] {
+  return colors.map((color, i) => ({ color, enabled: true, angle: PALETTE_ANGLES[i]! }));
 }
 
-const syncInks = INKS.map(createInkControl);
+/** Rebuild the dials for the inks in use. */
+function showInks(): void {
+  const isCustom = options.palette !== null;
+  const common = { paper: () => options.paper, onChange: scheduleRender };
+  inkControls = isCustom
+    ? palette.map((settings, i) =>
+        createInkControl({
+          ...common,
+          settings,
+          name: `Ink ${i + 1}`,
+          ...(palette.length > PALETTE_SIZE.min && { onRemove: () => removeInk(i) }),
+        }),
+      )
+    : INKS.map((ink) =>
+        createInkControl({ ...common, settings: options.inks[ink], name: ink[0]!.toUpperCase() + ink.slice(1) }),
+      );
+  $('#inks').replaceChildren(...inkControls.map((control) => control.root));
+  $<HTMLInputElement>(`input[name=ink-set][value=${isCustom ? 'custom' : 'cmyk'}]`).checked = true;
+  $('#palette-actions').hidden = !isCustom;
+  $('#blackAmount-row').hidden = isCustom;
+  addInk.disabled = palette.length >= PALETTE_SIZE.max;
+}
+
+function usePalette(next: InkOptions[]): void {
+  palette = next;
+  options.palette = palette;
+  showInks();
+  scheduleRender();
+}
+
+function removeInk(index: number): void {
+  usePalette(palette.filter((_, i) => i !== index));
+  addInk.focus();
+}
+
+for (const radio of document.querySelectorAll<HTMLInputElement>('input[name=ink-set]')) {
+  radio.addEventListener('change', () => {
+    options.palette = radio.value === 'custom' ? palette : null;
+    showInks();
+    scheduleRender();
+  });
+}
+addInk.addEventListener('click', () => {
+  const color = RISO_COLORS.find((c) => palette.every((ink) => ink.color !== c)) ?? '#000000';
+  const angle = PALETTE_ANGLES.find((a) => palette.every((ink) => ink.angle !== a)) ?? 0;
+  usePalette([...palette, { color, angle, enabled: true }]);
+});
+$('#find-inks').addEventListener('click', () => usePalette(toPalette(findPalette(image, palette.length))));
 
 function syncControls(): void {
   sliderKeys.forEach(syncSlider);
   paperInput.value = options.paper;
-  syncInks.forEach((sync) => sync());
+  showInks();
 }
 
 $('#panel').addEventListener('reset', (event) => {
   event.preventDefault();
   options = structuredClone(DEFAULTS);
+  palette = defaultPalette();
   syncControls();
   resetExport();
   scheduleRender();

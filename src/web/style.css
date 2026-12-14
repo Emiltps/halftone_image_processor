@@ -250,6 +250,27 @@ output {
   accent-color: var(--text);
 }
 
+.remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--text);
+}
+
+.palette-actions {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
 .paper {
   justify-content: space-between;
 }
@@ -272,26 +293,27 @@ input[type='color']::-webkit-color-swatch {
   border: 0;
 }
 
-.formats {
+.choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin-top: 0.75rem;
   border: 1px solid var(--text);
   border-radius: 4px;
 }
 
-.formats label {
+.choices label {
   position: relative;
   text-align: center;
   font-weight: 600;
   cursor: pointer;
 }
 
-.formats label + label {
+.choices label + label {
   border-left: 1px solid var(--text);
 }
 
-.formats input {
+.choices input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -299,17 +321,17 @@ input[type='color']::-webkit-color-swatch {
   cursor: pointer;
 }
 
-.formats span {
+.choices span {
   display: block;
   padding: 0.5rem;
 }
 
-.formats input:checked + span {
+.choices input:checked + span {
   background: var(--text);
   color: #fff;
 }
 
-.formats input:focus-visible + span {
+.choices input:focus-visible + span {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
