@@ -114,6 +114,18 @@ describe('tween', () => {
     expect(tween(off, off, 0.5).layers.map((layer) => layer.ink)).not.toContain('cyan');
   });
 
+  it('slides inks between their places', () => {
+    const inks = (x: number) => ({ cellSize: 20, inks: { cyan: { offset: { x, y: -x } } } });
+    expect(tween(inks(0), inks(12), 0.5)).toEqual(createHalftone(image, inks(6)));
+    // Halfway from lined up to misaligned is half as far, in the same directions.
+    const apart = (misalignment: number) => ({ cellSize: 20, misalignment, shuffle: 3 });
+    const [middle, half] = [tween(apart(0), apart(16), 0.5), createHalftone(image, apart(8))];
+    middle.layers.forEach((layer, i) => {
+      expect(layer.dots.length).toBe(half.layers[i]!.dots.length);
+      layer.dots.forEach((dot, j) => expect(dot.x).toBeCloseTo(half.layers[i]!.dots[j]!.x));
+    });
+  });
+
   it('swaps CMYK for a palette by shrinking one and growing the other', () => {
     const inks = { cellSize: 10, minDot: 0 };
     const swap = { ...inks, palette: palette('#0078bf', '#ff48b0') };

@@ -7,6 +7,8 @@ export const DEFAULTS: HalftoneOptions = {
   dotScale: 1,
   minDot: 0.2,
   blackAmount: 1,
+  misalignment: 0,
+  shuffle: 0,
   paper: '#ffffff',
   inks: {
     cyan: { enabled: true, angle: 15, color: '#00aeef' },
@@ -30,6 +32,7 @@ export const LIMITS = {
   dotScale: { min: 0.1, max: 2 },
   minDot: { min: 0, max: 100 },
   blackAmount: { min: 0, max: 1 },
+  misalignment: { min: 0, max: 200 },
 } as const;
 
 /** Time between two animation frames. */
@@ -64,16 +67,22 @@ export function resolveOptions(input: HalftoneInput = {}): HalftoneOptions {
       throw new Error(`${key} must be between ${min} and ${max}, got ${value}`);
     }
   }
+  if (!Number.isSafeInteger(options.shuffle) || options.shuffle < 0) {
+    throw new Error(`shuffle must be a whole number from 0, got ${options.shuffle}`);
+  }
   checkColor('paper', options.paper);
   if (options.palette) {
     const { min, max } = PALETTE_SIZE;
     const count = options.palette.length;
     if (count < min || count > max) throw new Error(`Use ${min} to ${max} ink colours, got ${count}`);
   }
-  for (const { id, color, angle, amount = 1 } of [...INKS.map((ink) => ({ id: ink, ...options.inks[ink] })), ...listInks(options)]) {
+  for (const { id, color, angle, amount = 1, offset } of [...INKS.map((ink) => ({ id: ink, ...options.inks[ink] })), ...listInks(options)]) {
     checkColor(`${id} color`, color);
     if (!Number.isFinite(angle)) throw new Error(`${id} angle must be a number`);
     if (!(amount >= 0 && amount <= 1)) throw new Error(`${id} amount must be between 0 and 1, got ${amount}`);
+    if (offset && !(Number.isFinite(offset.x) && Number.isFinite(offset.y))) {
+      throw new Error(`${id} offset must be two numbers`);
+    }
   }
   return options;
 }

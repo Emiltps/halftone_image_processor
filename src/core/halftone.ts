@@ -1,8 +1,9 @@
 import { adjustTone } from './adjust.ts';
 import { separateCMYK } from './color.ts';
+import { placeInks } from './misalign.ts';
 import { listInks, resolveOptions } from './options.ts';
 import { separatePalette } from './palette.ts';
-import { INKS, type Dot, type Halftone, type HalftoneInput, type Layer, type Plane, type Raster } from './types.ts';
+import { INKS, type Dot, type Halftone, type HalftoneInput, type Layer, type Offset, type Plane, type Raster } from './types.ts';
 
 /** At this radius, in cells, dots reach the cell corners and leave no paper. */
 const FULL_RADIUS = Math.SQRT1_2;
@@ -49,33 +50,44 @@ export interface ScreenOptions {
   angle: number;
   dotScale?: number;
   minDot?: number;
+  /** Moves the dots and the picture in them. */
+  offset?: Offset;
 }
 
 /** Turn one ink plane into dots on a grid rotated about the image centre. */
 export function generateDots(plane: Plane, options: ScreenOptions): Dot[] {
   const { width, height, data } = plane;
-  const { cellSize, angle, dotScale = 1, minDot = 0 } = options;
+  const { cellSize, angle, dotScale = 1, minDot = 0, offset = { x: 0, y: 0 } } = options;
   const radians = (angle * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   const centerX = width / 2;
   const centerY = height / 2;
 
+  // Moving the ink uncovers a strip on one side. Extend the edge pixels to fill it.
+  const left = Math.min(0, -Math.ceil(offset.x));
+  const right = width + Math.max(0, Math.ceil(-offset.x));
+  const top = Math.min(0, -Math.ceil(offset.y));
+  const bottom = height + Math.max(0, Math.ceil(-offset.y));
+
   // Enough cells to reach the corners at any angle.
-  const reach = Math.ceil(Math.hypot(width, height) / 2 / cellSize) + 1;
+  const extraX = right - left - width;
+  const extraY = bottom - top - height;
+  const reach = Math.ceil(Math.hypot(centerX + extraX, centerY + extraY) / cellSize) + 1;
   const columns = reach * 2 + 1;
   const sums = new Float64Array(columns * columns);
   const counts = new Uint32Array(columns * columns);
 
   // Add every pixel to the rotated cell it falls in, so no detail is skipped.
-  for (let y = 0; y < height; y++) {
+  for (let y = top; y < bottom; y++) {
     const dy = y + 0.5 - centerY;
-    for (let x = 0; x < width; x++) {
+    const line = Math.min(height - 1, Math.max(0, y)) * width;
+    for (let x = left; x < right; x++) {
       const dx = x + 0.5 - centerX;
       const column = Math.round((dx * cos + dy * sin) / cellSize) + reach;
       const row = Math.round((dy * cos - dx * sin) / cellSize) + reach;
       const cell = row * columns + column;
-      sums[cell]! += data[y * width + x]!;
+      sums[cell]! += data[line + Math.min(width - 1, Math.max(0, x))]!;
       counts[cell]!++;
     }
   }
@@ -89,7 +101,7 @@ export function generateDots(plane: Plane, options: ScreenOptions): Dot[] {
       if (r <= 0 || r < minDot) continue;
       const u = (column - reach) * cellSize;
       const v = (row - reach) * cellSize;
-      dots.push({ x: centerX + u * cos - v * sin, y: centerY + u * sin + v * cos, r });
+      dots.push({ x: centerX + u * cos - v * sin + offset.x, y: centerY + u * sin + v * cos + offset.y, r });
     }
   }
   return dots;
@@ -99,18 +111,18 @@ export function generateDots(plane: Plane, options: ScreenOptions): Dot[] {
 export function createHalftone(image: Raster, input?: HalftoneInput): Halftone {
   const options = resolveOptions(input);
   const adjusted = adjustTone(image, options.brightness, options.contrast);
-  const inks = listInks(options);
+  const inks = listInks(placeInks(options));
   const cmyk = options.palette ? null : separateCMYK(adjusted, options.blackAmount);
   const planes = options.palette
     ? separatePalette(adjusted, options.palette.map((ink) => ink.color))
     : INKS.map((ink) => cmyk![ink]);
 
   const layers: Layer[] = [];
-  inks.forEach(({ id, enabled, angle, color, amount = 1 }, i) => {
+  inks.forEach(({ id, enabled, angle, color, amount = 1, offset }, i) => {
     if (!enabled) return;
     // Coverage follows the area of a dot, so its radius follows the square root.
     const dotScale = options.dotScale * Math.sqrt(amount);
-    layers.push({ ink: id, color, dots: generateDots(planes[i]!, { ...options, angle, dotScale }) });
+    layers.push({ ink: id, color, dots: generateDots(planes[i]!, { ...options, angle, dotScale, offset }) });
   });
   return { width: image.width, height: image.height, paper: options.paper, layers };
 }

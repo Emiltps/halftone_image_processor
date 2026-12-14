@@ -26,6 +26,10 @@ const CUBE_STEP = 255 / (CUBE - 1);
 const SWEEPS = 80;
 /** Share of each colour channel in perceived lightness. */
 const LIGHTNESS = [0.2126, 0.7152, 0.0722] as const;
+/** Light reflected by a colour, 0 to 1. */
+export const lightness = (color: string): number =>
+  parseHex(color).reduce((sum, v, c) => sum + SRGB_TO_LINEAR[v]! * LIGHTNESS[c]!, 0);
+
 /** How much matching lightness matters compared with matching hue. */
 const LIGHTNESS_WEIGHT = 2;
 /** A slight preference for less ink, so similar colours get similar dots. */
