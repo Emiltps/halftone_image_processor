@@ -12,3 +12,4 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Command line tool for single images and folders
 - Browser app with live preview
 - JPG download in the browser app
+- Brightness, contrast and crop, applied before the dots are made

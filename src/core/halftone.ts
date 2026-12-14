@@ -1,3 +1,4 @@
+import { adjustTone } from './adjust.ts';
 import { separateCMYK } from './color.ts';
 import { resolveOptions } from './options.ts';
 import { INKS, type Dot, type Halftone, type HalftoneInput, type Plane, type Raster } from './types.ts';
@@ -93,10 +94,10 @@ export function generateDots(plane: Plane, options: ScreenOptions): Dot[] {
   return dots;
 }
 
-/** Split an image into inks and screen each enabled one. */
+/** Adjust an image, split it into inks and screen each enabled one. */
 export function createHalftone(image: Raster, input?: HalftoneInput): Halftone {
   const options = resolveOptions(input);
-  const planes = separateCMYK(image, options.blackAmount);
+  const planes = separateCMYK(adjustTone(image, options.brightness, options.contrast), options.blackAmount);
   return {
     width: image.width,
     height: image.height,

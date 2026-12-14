@@ -8,6 +8,14 @@ export interface Raster {
   data: Uint8Array | Uint8ClampedArray;
 }
 
+/** Part of an image to keep, as fractions of its width and height. */
+export interface Crop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** Ink coverage per pixel, from 0 (bare paper) to 1 (solid ink). */
 export interface Plane {
   width: number;
@@ -31,6 +39,10 @@ export interface InkOptions {
 }
 
 export interface HalftoneOptions {
+  /** Lighter or darker midtones, -1 to 1. */
+  brightness: number;
+  /** Stronger or flatter tones, -1 to 1. */
+  contrast: number;
   /** Distance between dot centres, in image pixels. */
   cellSize: number;
   /** Multiplies every dot radius. 1 reproduces the original tone. */

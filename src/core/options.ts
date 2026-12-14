@@ -1,6 +1,8 @@
 import { INKS, type HalftoneInput, type HalftoneOptions } from './types.ts';
 
 export const DEFAULTS: HalftoneOptions = {
+  brightness: 0,
+  contrast: 0,
   cellSize: 8,
   dotScale: 1,
   minDot: 0.2,
@@ -16,6 +18,8 @@ export const DEFAULTS: HalftoneOptions = {
 
 /** Allowed ranges, shared by validation and the interface controls. */
 export const LIMITS = {
+  brightness: { min: -1, max: 1 },
+  contrast: { min: -1, max: 1 },
   cellSize: { min: 2, max: 200 },
   dotScale: { min: 0.1, max: 2 },
   minDot: { min: 0, max: 100 },
