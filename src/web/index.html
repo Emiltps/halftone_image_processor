@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Turn images into layered CMYK halftone dots and download them as SVG or JPG." />
+    <meta name="description" content="Turn images into layered CMYK halftone dots and download them as SVG, PNG or JPG." />
     <title>Halftone Image Processor</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='12' r='10' fill='%2300aeef'/%3E%3Ccircle cx='20' cy='20' r='10' fill='%23ec008c' style='mix-blend-mode:multiply'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./style.css" />
@@ -77,10 +77,28 @@
         <label class="paper"><span>Paper</span><input type="color" id="paper" /></label>
       </fieldset>
 
+      <fieldset id="export">
+        <legend>Download</legend>
+        <div class="formats">
+          <label><input type="radio" name="format" value="svg" checked /><span>SVG</span></label>
+          <label><input type="radio" name="format" value="png" /><span>PNG</span></label>
+          <label><input type="radio" name="format" value="jpg" /><span>JPG</span></label>
+        </div>
+        <p class="hint" id="format-hint"></p>
+        <div class="size" id="size">
+          <label>Width<input type="number" id="export-width" min="1" step="1" inputmode="numeric" /></label>
+          <label>Height<input type="number" id="export-height" min="1" step="1" inputmode="numeric" /></label>
+          <span>pixels</span>
+        </div>
+        <label class="toggle" id="transparent-row">
+          <input type="checkbox" id="transparent" /><span>Transparent background</span>
+        </label>
+        <p class="error" id="export-error" role="alert"></p>
+      </fieldset>
+
       <div class="actions">
-        <button class="button primary" type="button" id="download">Download SVG</button>
-        <button class="button" type="button" id="download-jpg">Download JPG</button>
-        <button class="button" type="button" id="download-inks">Download each ink as SVG</button>
+        <button class="button primary" type="button" id="download"></button>
+        <button class="button" type="button" id="download-inks"></button>
         <button class="button quiet" type="reset">Reset settings</button>
       </div>
     </form>

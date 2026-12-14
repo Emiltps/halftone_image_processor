@@ -1,7 +1,4 @@
-import { generateDots, type Dot, type Halftone } from '../core/index.ts';
-
-/** Longest canvas edge. Small images are drawn larger so dots stay crisp. */
-const MAX_EDGE = 2400;
+import { exportSize, generateDots, type Dot, type Halftone, type Ink, type Size } from '../core/index.ts';
 
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const result = canvas.getContext('2d');
@@ -18,18 +15,29 @@ function fillDots(ctx: CanvasRenderingContext2D, dots: Dot[], color: string): vo
   }
 }
 
-const plate = document.createElement('canvas');
+export interface DrawOptions {
+  size?: Size;
+  /** Draw the paper colour behind the dots. Defaults to true. */
+  paper?: boolean;
+  /** Draw a single ink instead of all of them. */
+  ink?: Ink;
+}
 
-export function drawHalftone(canvas: HTMLCanvasElement, halftone: Halftone): void {
-  const { width, height, paper, layers } = halftone;
-  const scale = Math.min(2, MAX_EDGE / Math.max(width, height));
-  canvas.width = plate.width = Math.max(1, Math.round(width * scale));
-  canvas.height = plate.height = Math.max(1, Math.round(height * scale));
+/** Draw a halftone. Dots are drawn at the final size, so they stay sharp. */
+export function drawHalftone(canvas: HTMLCanvasElement, halftone: Halftone, options: DrawOptions = {}): void {
+  const { width, height } = halftone;
+  const { size = exportSize(halftone), paper = true, ink } = options;
+  const layers = ink ? halftone.layers.filter((layer) => layer.ink === ink) : halftone.layers;
+  const plate = document.createElement('canvas');
+  canvas.width = plate.width = size.width;
+  canvas.height = plate.height = size.height;
 
   const ctx = context(canvas);
   const plateCtx = context(plate);
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (paper) {
+    ctx.fillStyle = halftone.paper;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
   ctx.globalCompositeOperation = 'multiply';
   for (const { dots, color } of layers) {
     // Each ink gets its own plate, so overlapping dots of one ink stay flat.
@@ -39,6 +47,8 @@ export function drawHalftone(canvas: HTMLCanvasElement, halftone: Halftone): voi
     fillDots(plateCtx, dots, color);
     ctx.drawImage(plate, 0, 0);
   }
+  // Free the memory now. It is large, and browsers can be slow to reclaim it.
+  plate.width = plate.height = 0;
 }
 
 const DIAL_SIZE = 104;
