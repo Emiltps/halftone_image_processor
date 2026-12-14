@@ -1,0 +1,97 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import sharp from 'sharp';
+
+let folder: string;
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'halftone-'));
+});
+afterEach(() => rm(folder, { recursive: true }));
+
+function run(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((done) => {
+    execFile(process.execPath, ['src/cli/main.ts', ...args], (error, stdout, stderr) => {
+      done({ code: error ? Number(error.code) : 0, stdout, stderr });
+    });
+  });
+}
+
+async function writeImage(name: string, width = 60, height = 40, orientation?: number): Promise<string> {
+  const path = join(folder, name);
+  const image = sharp({ create: { width, height, channels: 3, background: '#7a3cc8' } });
+  await (orientation ? image.withMetadata({ orientation }) : image).toFile(path);
+  return path;
+}
+
+it('writes an SVG beside the image by default', async () => {
+  const { code } = await run(await writeImage('photo.png'));
+  expect(code).toBe(0);
+  expect(await readFile(join(folder, 'photo-halftone.svg'), 'utf8')).toContain('viewBox="0 0 60 40"');
+});
+
+it('applies options', async () => {
+  const target = join(folder, 'a.svg');
+  const { code } = await run(await writeImage('a.png'), '-o', target, '--inks', 'cyan,black', '--paper', '#eeeeee');
+  expect(code).toBe(0);
+  const svg = await readFile(target, 'utf8');
+  expect(svg).toContain('fill="#eeeeee"');
+  expect(svg).toContain('id="cyan"');
+  expect(svg).not.toContain('id="magenta"');
+});
+
+it('shrinks large images and applies camera rotation', async () => {
+  const target = join(folder, 'a.svg');
+  await run(await writeImage('a.jpg', 200, 100, 6), '-o', target, '--max-size', '50');
+  expect(await readFile(target, 'utf8')).toContain('viewBox="0 0 25 50"');
+});
+
+it('converts a folder and writes separate inks', async () => {
+  await writeImage('one.png');
+  await writeImage('two.jpg');
+  await writeFile(join(folder, 'notes.txt'), 'not an image');
+  const { code } = await run(folder, '-o', join(folder, 'out'), '--separate', '--inks', 'cyan,black');
+  expect(code).toBe(0);
+  expect((await readdir(join(folder, 'out'))).sort()).toEqual([
+    'one-black.svg',
+    'one-cyan.svg',
+    'one.svg',
+    'two-black.svg',
+    'two-cyan.svg',
+    'two.svg',
+  ]);
+});
+
+it('overwrites only with --force', async () => {
+  const image = await writeImage('a.png');
+  const target = join(folder, 'a.svg');
+  await writeFile(target, 'keep me');
+  const refused = await run(image, '-o', target);
+  expect(refused.code).toBe(1);
+  expect(refused.stderr).toContain('--force');
+  expect(await readFile(target, 'utf8')).toBe('keep me');
+  expect((await run(image, '-o', target, '--force')).code).toBe(0);
+  expect(await readFile(target, 'utf8')).toContain('<svg');
+});
+
+it('refuses two images with the same output name', async () => {
+  await writeImage('same.png');
+  await writeImage('same.jpg');
+  const { code, stderr } = await run(folder, '-o', join(folder, 'out'));
+  expect(code).toBe(1);
+  expect(stderr).toContain('Two images');
+});
+
+it.each([
+  [['--cell', 'big'], '--cell must be a number'],
+  [['--cell', '0'], 'cellSize must be between'],
+  [['--angles', '1,2'], '--angles needs 4 values'],
+  [['--inks', 'teal'], 'Unknown ink "teal"'],
+])('explains invalid options: %j', async (args, message) => {
+  const { code, stderr } = await run(await writeImage('a.png'), ...args);
+  expect(code).toBe(1);
+  expect(stderr).toContain(message);
+});
