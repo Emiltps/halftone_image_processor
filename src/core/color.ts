@@ -1,6 +1,6 @@
 import type { Ink, Plane, Raster } from './types.ts';
 
-const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
+export const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
   const v = i / 255;
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 });

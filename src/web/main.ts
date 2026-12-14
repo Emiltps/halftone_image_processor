@@ -378,7 +378,7 @@ function save(file: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-async function createFile(result: Halftone, type: Format, size: Size, paper: boolean, ink?: Ink): Promise<Blob> {
+async function createFile(result: Halftone, type: Format, size: Size, paper: boolean, ink?: string): Promise<Blob> {
   if (type === 'svg') {
     return new Blob([toSVG(result, { paper, ...(ink && { inks: [ink] }) })], { type: 'image/svg+xml' });
   }
