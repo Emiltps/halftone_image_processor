@@ -74,6 +74,8 @@ npm run halftone -- photos/ -o out/ --separate
 | `--min-dot` | Leave out dots with a smaller radius, in pixels | `0.2` |
 | `--black` | How much grey moves into black ink, 0 to 1 | `1` |
 | `--palette` | Print with 2 to 6 hex colours instead of CMYK, or give a number to find that many in each image | CMYK |
+| `--misalign` | Print inks up to this many pixels out of place, except the darkest | `0` |
+| `--shuffle` | Whole number that picks the directions for `--misalign` | `0` |
 | `--angles` | Dot angles for C,M,Y,K, or one for each palette ink | `15,75,0,45` |
 | `--colors` | Hex colours for C,M,Y,K | `#00aeef,#ec008c,#fff200,#1a1a1a` |
 | `--inks` | Inks to use, such as `cyan,black` | all |

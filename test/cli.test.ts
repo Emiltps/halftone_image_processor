@@ -70,6 +70,18 @@ it('applies brightness and contrast', async () => {
   expect(await convert('strong.svg', '--contrast', '0.5')).not.toBe(plain);
 });
 
+it('misaligns inks the same way every time', async () => {
+  const image = await writeImage('a.png');
+  const convert = async (name: string, ...args: string[]) => {
+    const target = join(folder, name);
+    expect((await run(image, '-o', target, '--misalign', '5', ...args)).code).toBe(0);
+    return readFile(target, 'utf8');
+  };
+  const first = await convert('1.svg');
+  expect(await convert('2.svg')).toBe(first);
+  expect(await convert('3.svg', '--shuffle', '1')).not.toBe(first);
+});
+
 it('converts a folder and writes separate inks', async () => {
   await writeImage('one.png');
   await writeImage('two.jpg');
@@ -167,6 +179,9 @@ it.each([
   [['--palette', '#fff,blue'], 'ink-2 color must be a hex colour'],
   [['--palette', '3', '--angles', '0,45'], '--angles needs 3 values'],
   [['--palette', '3', '--black', '1'], '--black is for CMYK'],
+  [['--misalign', '500'], 'misalignment must be between'],
+  [['--shuffle', '2'], '--shuffle only works with --misalign'],
+  [['--misalign', '4', '--shuffle', '1.5'], 'shuffle must be a whole number'],
   [['--inks', 'teal'], 'Unknown ink "teal"'],
 ])('explains invalid options: %j', async (args, message) => {
   const { code, stderr } = await run(await writeImage('a.png'), ...args);
