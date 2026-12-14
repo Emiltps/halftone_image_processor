@@ -1,0 +1,6 @@
+{
+  // Checks src/core without DOM or Node types, so it stays portable.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/core"]
+}

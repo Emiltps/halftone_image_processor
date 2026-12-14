@@ -16,8 +16,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.core.json && tsc",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
