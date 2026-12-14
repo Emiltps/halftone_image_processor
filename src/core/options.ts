@@ -32,6 +32,9 @@ export const LIMITS = {
   blackAmount: { min: 0, max: 1 },
 } as const;
 
+/** Time between two animation frames. */
+export const FRAME_SECONDS = { min: 0.1, max: 60, default: 2 } as const;
+
 function checkColor(name: string, value: string): void {
   // Colours go straight into SVG attributes, so accept nothing but hex.
   if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
@@ -67,9 +70,10 @@ export function resolveOptions(input: HalftoneInput = {}): HalftoneOptions {
     const count = options.palette.length;
     if (count < min || count > max) throw new Error(`Use ${min} to ${max} ink colours, got ${count}`);
   }
-  for (const { id, color, angle } of [...INKS.map((ink) => ({ id: ink, ...options.inks[ink] })), ...listInks(options)]) {
+  for (const { id, color, angle, amount = 1 } of [...INKS.map((ink) => ({ id: ink, ...options.inks[ink] })), ...listInks(options)]) {
     checkColor(`${id} color`, color);
     if (!Number.isFinite(angle)) throw new Error(`${id} angle must be a number`);
+    if (!(amount >= 0 && amount <= 1)) throw new Error(`${id} amount must be between 0 and 1, got ${amount}`);
   }
   return options;
 }

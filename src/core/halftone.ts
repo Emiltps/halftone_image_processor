@@ -106,8 +106,11 @@ export function createHalftone(image: Raster, input?: HalftoneInput): Halftone {
     : INKS.map((ink) => cmyk![ink]);
 
   const layers: Layer[] = [];
-  inks.forEach(({ id, enabled, angle, color }, i) => {
-    if (enabled) layers.push({ ink: id, color, dots: generateDots(planes[i]!, { ...options, angle }) });
+  inks.forEach(({ id, enabled, angle, color, amount = 1 }, i) => {
+    if (!enabled) return;
+    // Coverage follows the area of a dot, so its radius follows the square root.
+    const dotScale = options.dotScale * Math.sqrt(amount);
+    layers.push({ ink: id, color, dots: generateDots(planes[i]!, { ...options, angle, dotScale }) });
   });
   return { width: image.width, height: image.height, paper: options.paper, layers };
 }
