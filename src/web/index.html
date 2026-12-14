@@ -3,7 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Turn images into layered CMYK halftone dots and download them as SVG." />
     <title>Halftone Image Processor</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='12' r='10' fill='%2300aeef'/%3E%3Ccircle cx='20' cy='20' r='10' fill='%23ec008c' style='mix-blend-mode:multiply'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./style.css" />
   </head>
-  <body></body>
+  <body>
+    <main class="stage" id="stage">
+      <canvas class="sheet" id="preview" role="img" aria-label="Halftone preview"></canvas>
+      <p class="stats" id="stats"></p>
+    </main>
+
+    <form class="panel" id="panel">
+      <header>
+        <h1>Halftone</h1>
+        <p>Images are processed in your browser and never uploaded.</p>
+      </header>
+
+      <div>
+        <input class="visually-hidden" type="file" id="file" accept="image/*" />
+        <label class="button" for="file">Choose an image</label>
+        <p class="hint">Or drop one anywhere on the page.</p>
+        <p class="error" id="error" role="alert"></p>
+      </div>
+
+      <fieldset>
+        <legend>Dots</legend>
+        <label class="slider">
+          <span>Spacing</span><output id="cellSize-value"></output>
+          <input type="range" id="cellSize" min="3" max="40" step="0.5" />
+        </label>
+        <label class="slider">
+          <span>Size</span><output id="dotScale-value"></output>
+          <input type="range" id="dotScale" min="0.3" max="1.5" step="0.05" />
+        </label>
+        <label class="slider">
+          <span>Grey printed in black</span><output id="blackAmount-value"></output>
+          <input type="range" id="blackAmount" min="0" max="1" step="0.05" />
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Inks</legend>
+        <p class="hint">Turn a dial to change the angle of its dots.</p>
+        <div class="inks" id="inks"></div>
+        <label class="paper"><span>Paper</span><input type="color" id="paper" /></label>
+      </fieldset>
+
+      <div class="actions">
+        <button class="button primary" type="button" id="download">Download SVG</button>
+        <button class="button" type="button" id="download-inks">Download each ink</button>
+        <button class="button quiet" type="reset">Reset settings</button>
+      </div>
+    </form>
+
+    <template id="ink-template">
+      <div class="ink">
+        <canvas class="dial" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="89"></canvas>
+        <label class="toggle"><input type="checkbox" /><span></span></label>
+        <div class="ink-detail"><output></output><input type="color" /></div>
+      </div>
+    </template>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
 </html>

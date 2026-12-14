@@ -1,0 +1,274 @@
+:root {
+  --table: #d9e3e7;
+  --panel: #f1f6f7;
+  --rule: #b3c5cc;
+  --text: #17303b;
+  --muted: #4c6570;
+  --focus: #0067a3;
+  --error: #a3182d;
+  color-scheme: light;
+  font: 1rem/1.45 'Avenir Next', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--table);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  height: 100vh;
+  height: 100dvh;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* Preview */
+.stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: 1rem;
+  padding: 2rem 2rem 1rem;
+  min-height: 0;
+}
+
+.sheet {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  box-shadow: 0 1px 2px rgb(23 48 59 / 0.35);
+}
+
+.stats {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.45em;
+}
+
+.dropping .stage {
+  outline: 3px dashed var(--focus);
+  outline-offset: -0.75rem;
+}
+
+/* Controls */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: var(--panel);
+}
+
+.panel header p,
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.panel .hint {
+  margin-top: 0.5rem;
+}
+
+.error {
+  color: var(--error);
+  font-size: 0.875rem;
+}
+
+.error:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0.375rem 0 0;
+  accent-color: var(--text);
+}
+
+output {
+  font-variant-numeric: tabular-nums;
+}
+
+.inks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem 1rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.ink {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+}
+
+.dial {
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.dial:active {
+  cursor: grabbing;
+}
+
+.ink.off .dial {
+  opacity: 0.25;
+}
+
+.toggle,
+.ink-detail,
+.paper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.toggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--text);
+}
+
+.paper {
+  justify-content: space-between;
+}
+
+input[type='color'] {
+  width: 2.25rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type='color']::-webkit-color-swatch {
+  border: 0;
+}
+
+.button {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--table);
+}
+
+.button.primary {
+  background: var(--text);
+  color: #fff;
+}
+
+.button.primary:hover {
+  background: #28495a;
+}
+
+.button.quiet {
+  border-color: transparent;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+:focus-visible,
+.visually-hidden:focus-visible + .button {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 48rem) {
+  body {
+    display: block;
+    height: auto;
+  }
+
+  .stage {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.75rem;
+    background: var(--table);
+  }
+
+  .sheet {
+    max-height: 42vh;
+    margin: 0 auto 0.375rem;
+  }
+
+  .stats {
+    text-align: center;
+  }
+}
