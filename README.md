@@ -1,10 +1,10 @@
 # Halftone Image Processor
 
-Turn images into layered halftone dots, in CMYK or your own ink colours, and export them as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
+Turn images into layered halftone dots, in CMYK or your own ink colours, and export them as SVG, PNG or JPG. Misalign the inks for a hand-printed look, or animate between settings and download an MP4. Use it in the browser with a live preview, or from the command line for whole folders.
 
 **[Open the app](https://emiltps.github.io/halftone_image_processor/)**
 
-![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
+![The app showing a halftone of four coloured balls in three slightly misaligned inks, with the ink controls and two animation frames](docs/app.png)
 
 ## Get started
 
@@ -21,26 +21,31 @@ npm run dev
 
 Open the address it prints, then drop an image on the page. Images are processed in your browser and never uploaded.
 
+## Choose a look
+
 Choose My colours to print with 2 to 6 inks of your own, as in riso or screen printing. Pick each colour yourself, or find colours in the image. Every part of the image is matched to the closest mix of those inks, including the colours they make where dots overlap. A dark ink gives deeper shadows.
 
-For the look of a hand-fed press, raise Misalignment. Each ink moves its own way, except the darkest, which keeps the picture readable. Choose Shuffle directions until you like the result. In an animation, inks slide between the places they have in each frame, so you can start them apart and let them line up.
+For a hand-printed look, raise Misalignment. Each ink moves its own way, except the darkest, which keeps the picture readable. Choose Shuffle directions until you like the result. In an animation, inks slide between the places they have in each frame, so you can start them apart and let them line up.
 
 Flat photos often need more contrast to work well as dots. Brightness changes the midtones and keeps white paper clean. Crop uses the original image, so a small part of a large photo keeps its detail.
+
+## Download a picture
 
 Download the result as SVG to scale or edit it, or as PNG or JPG at the size you choose. Dots are drawn at the final size, so large pictures stay sharp. The limit is 12,000 pixels on the long edge and 80 megapixels in total. For print, multiply the size in inches by 300: A3 is 3508 x 4961 pixels.
 
 ## Make an animation
 
-1. Choose Add frame to save the current look.
-2. Change the settings or the crop, then add another frame. Repeat for as many as you like.
-3. Set the seconds between each pair of frames, then press Play.
-4. Choose Download MP4.
+1. For Reels, Stories or TikTok, choose Crop image, then Vertical 9:16. The video is then 1080 x 1920.
+2. Choose Add frame to save the current look.
+3. Change the settings or the crop, then add another frame. Repeat for as many as you like.
+4. Set the seconds between each pair of frames, then press Play.
+5. Choose Download MP4.
 
 Turn on Loop to return to frame 1 at the end, so the video repeats without a jump. Play then repeats until you pause it.
 
 Settings move gradually from one frame to the next, starting and stopping gently: dots change size and spacing, screens turn, colours blend and crops pan and zoom. Inks that are turned off shrink away. To change a frame, select it, adjust the settings and choose Update frame. To hold a look, add the same frame twice.
 
-All frames use the same image. The first one sets the shape of the video, and crops with another shape are centred on the paper colour. For Reels, Stories or TikTok, choose Crop image, then Vertical 9:16, before you add frames: the video is then 1080 x 1920. Videos have 30 pictures a second and are up to 1920 pixels on the long edge. Fine dots need a lot of data, about 9 MB a second at 1920 x 1440. Frames are lost when the page is closed, and animation is not available on the command line.
+All frames use the same image. The first one sets the shape of the video, and crops with another shape are centred on the paper colour. Videos have 30 pictures a second and are up to 1920 pixels on the long edge. Fine dots need a lot of data, about 9 MB a second at 1920 x 1440. Frames are lost when the page is closed, and animation is not available on the command line.
 
 ## Command line
 
@@ -54,6 +59,9 @@ npm run halftone -- photo.jpg -o half.svg --crop 0.5,0,0.5,1 --contrast 0.3
 # Three riso colours, then four colours found in the photo
 npm run halftone -- photo.jpg -o riso.svg --palette "#0078bf,#ff48b0,#ffe800"
 npm run halftone -- photo.jpg -o found.svg --palette 4
+
+# Slightly misaligned inks, with another set of directions
+npm run halftone -- photo.jpg -o print.svg --misalign 8 --shuffle 2
 
 # A large PNG without paper
 npm run halftone -- photo.jpg -o poster.png --width 5000 --transparent
@@ -102,14 +110,14 @@ Small dot spacing makes large files. The 960 x 720 sample has about 30,000 dots 
 
 1. **Adjust:** the image is cropped, then its brightness and contrast are changed.
 2. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage. With your own inks, it is matched to the mix that looks closest.
-3. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell.
+3. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell. With misalignment, the ink then moves as a whole.
 4. **Export:** dots are written as one path per ink.
 
 Colour separation is made for artwork. It does not use ICC profiles, so do not rely on it to predict colours on a printing press.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up and what to check. Only the owner can merge into `main`.
 
 ## License
 
