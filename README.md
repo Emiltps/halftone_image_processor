@@ -17,6 +17,8 @@ npm run dev
 
 Open the address it prints, then drop an image on the page. Images are processed in your browser and never uploaded.
 
+Download the result as SVG to scale or edit it, or as JPG to share it. The JPG is twice the size of the image, up to 2400 pixels on the long edge.
+
 ## Command line
 
 ```sh
