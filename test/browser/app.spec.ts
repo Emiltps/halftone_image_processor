@@ -185,6 +185,36 @@ test.describe('cropping', () => {
     await page.getByRole('button', { name: 'Apply crop' }).click();
     await expect(page.locator('#stats')).toContainText('864 × 720 px');
   });
+
+  test('keeps a vertical crop at 9:16', async ({ page }) => {
+    const vertical = page.getByRole('radio', { name: 'Vertical 9:16' });
+    const corner = page.getByRole('button', { name: 'Bottom right corner' });
+    await expect(vertical).toBeHidden();
+    await page.getByRole('button', { name: 'Crop image' }).click();
+    await vertical.check();
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText('405 × 720 px');
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await expect(vertical).toBeChecked();
+    await corner.focus();
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp');
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText(/^36[45] × 648 px/);
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await drag(page, corner, 2000, 2000);
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText('405 × 720 px');
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await page.getByRole('radio', { name: 'Any shape' }).check();
+    await corner.focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText(/^50[12] × 720 px/);
+  });
 });
 
 test.describe('custom inks', () => {

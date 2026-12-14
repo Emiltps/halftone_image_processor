@@ -36,7 +36,7 @@ Download the result as SVG to scale or edit it, or as PNG or JPG at the size you
 
 Settings move gradually from one frame to the next, starting and stopping gently: dots change size and spacing, screens turn, colours blend and crops pan and zoom. Inks that are turned off shrink away. To change a frame, select it, adjust the settings and choose Update frame. To end where you began, select frame 1 and add it again.
 
-All frames use the same image. The first one sets the shape of the video, and crops with another shape are centred on the paper colour. Videos have 30 pictures a second and are up to 1920 pixels on the long edge. Fine dots need a lot of data, about 9 MB a second at 1920 x 1440. Frames are lost when the page is closed, and animation is not available on the command line.
+All frames use the same image. The first one sets the shape of the video, and crops with another shape are centred on the paper colour. For Reels, Stories or TikTok, choose Crop image, then Vertical 9:16, before you add frames: the video is then 1080 x 1920. Videos have 30 pictures a second and are up to 1920 pixels on the long edge. Fine dots need a lot of data, about 9 MB a second at 1920 x 1440. Frames are lost when the page is closed, and animation is not available on the command line.
 
 ## Command line
 

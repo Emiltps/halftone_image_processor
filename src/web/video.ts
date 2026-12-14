@@ -5,8 +5,17 @@ const MAX_EDGE = 1920;
 /** Several times more than usual for video, because moving dots blur easily. */
 const BITS_PER_PIXEL = 0.8;
 
-/** Video size for an image: its usual export size within Full HD, in the even numbers that encoders need. */
+/** What Reels, Stories and TikTok show full screen. */
+export const VERTICAL: Size = { width: 1080, height: 1920 };
+
+/** Whether a picture is 9:16, give or take the rounding of its sides to whole pixels. */
+export function isVertical({ width, height }: Size): boolean {
+  return Math.abs(width - (height * VERTICAL.width) / VERTICAL.height) < 1.6;
+}
+
+/** Video size for an image: full size for 9:16, or its usual export size within Full HD, in the even numbers that encoders need. */
 export function videoSize(image: Size): Size {
+  if (isVertical(image)) return { ...VERTICAL };
   const { width, height } = exportSize(image);
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);

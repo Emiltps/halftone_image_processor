@@ -15,3 +15,4 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Custom inks: print with 2 to 6 colours you pick, or ones found in the image, instead of CMYK
 - PNG and JPG export at a size you choose, with an optional transparent background for PNG and SVG
 - Animation in the browser app: save settings as frames on a timeline, set the time between them, and download an MP4. Movement starts and stops gently
+- Vertical 9:16 crop, which makes 1080 x 1920 videos

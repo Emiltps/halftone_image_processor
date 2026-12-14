@@ -15,6 +15,10 @@ export function createCropper(root: HTMLElement) {
   const canvas = root.querySelector('canvas')!;
   const box = root.querySelector<HTMLElement>('.crop-box')!;
   let crop: Crop = { ...FULL };
+  /** Width of the whole image divided by its height. */
+  let imageRatio = 1;
+  /** Crop width for each unit of crop height, both as shares of the image, or null for any shape. */
+  let locked: number | null = null;
 
   function set(next: Crop): void {
     crop = next;
@@ -44,8 +48,31 @@ export function createCropper(root: HTMLElement) {
     set({ x: left, y: top, width: right - left, height: bottom - top });
   }
 
+  /** Like resize, but keeps the shape. Follows whichever direction was dragged further. */
+  function resizeLocked(start: Crop, corner: DOMStringMap, dx: number, dy: number, ratio: number): void {
+    const right = start.x + start.width;
+    const bottom = start.y + start.height;
+    const isLeft = corner.x === 'left';
+    const isTop = corner.y === 'top';
+    const byWidth = (isLeft ? -dx : dx) / ratio;
+    const byHeight = isTop ? -dy : dy;
+    const growth = Math.abs(byWidth) > Math.abs(byHeight) ? byWidth : byHeight;
+    const max = Math.min(isTop ? bottom : 1 - start.y, (isLeft ? right : 1 - start.x) / ratio);
+    // Neither side goes below the smallest size, unless the crop is already smaller.
+    const min = Math.min(start.height, Math.max(MIN_SIZE, MIN_SIZE / ratio));
+    const height = clamp(start.height + growth, min, max);
+    const width = height * ratio;
+    set({
+      x: isLeft ? Math.max(0, right - width) : start.x,
+      y: isTop ? Math.max(0, bottom - height) : start.y,
+      width,
+      height,
+    });
+  }
+
   function change(target: HTMLElement, start: Crop, dx: number, dy: number): void {
     if (target === box) move(start, dx, dy);
+    else if (locked) resizeLocked(start, target.dataset, dx, dy, locked);
     else resize(start, target.dataset, dx, dy);
   }
 
@@ -84,10 +111,21 @@ export function createCropper(root: HTMLElement) {
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
       canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height);
-      root.style.setProperty('--ratio', String(width / height));
+      imageRatio = width / height;
+      locked = null;
+      root.style.setProperty('--ratio', String(imageRatio));
       set(current ?? { ...FULL });
       root.hidden = false;
       box.focus();
+    },
+    /** Keep the crop at a width divided by height, or pass null to allow any shape. */
+    setShape(shape: number | null): void {
+      locked = shape && shape / imageRatio;
+      if (!locked) return;
+      // The largest crop of this shape inside the current one, with the same centre.
+      const height = Math.min(crop.height, crop.width / locked);
+      const width = height * locked;
+      set({ x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2, width, height });
     },
     close(): void {
       root.hidden = true;
