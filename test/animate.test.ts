@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  closeLoop,
   createHalftone,
   createTween,
   DEFAULTS,
@@ -37,7 +38,9 @@ describe('timeline', () => {
   it.each([
     [-1, 0, 1, 0],
     [0, 0, 1, 0],
-    [0.5, 0, 1, 0.25],
+    [0.5, 0, 1, 0.15625],
+    [1, 0, 1, 0.5],
+    [1.5, 0, 1, 0.84375],
     [2, 1, 2, 0],
     [2.5, 1, 2, 0.5],
     [3, 2, 2, 0],
@@ -47,6 +50,13 @@ describe('timeline', () => {
     expect(frames.indexOf(moment.from)).toBe(from);
     expect(frames.indexOf(moment.to)).toBe(to);
     expect(moment.progress).toBe(progress);
+  });
+
+  it('returns to the first frame in a loop', () => {
+    const loop = closeLoop(frames);
+    expect(timelineLength(loop)).toBe(12);
+    expect(frameAt(loop, 7.5)).toEqual({ from: frames[2], to: frames[0], progress: 0.5 });
+    expect(closeLoop([])).toEqual([]);
   });
 
   it('needs a frame', () => {
@@ -78,11 +88,11 @@ describe('tween', () => {
   it('blends settings and colours', () => {
     const middle = tween(
       { cellSize: 10, contrast: 0, paper: '#000000' },
-      { cellSize: 20, contrast: 0.5, paper: '#ffffff', inks: { black: { color: '#1a1a3a' } } },
+      { cellSize: 40, contrast: 0.5, paper: '#ffffff', inks: { black: { color: '#1a1a3a' } } },
       0.5,
     );
     expect(middle).toEqual(
-      createHalftone(image, { cellSize: 15, contrast: 0.25, paper: '#808080', inks: { black: { color: '#1a1a2a' } } }),
+      createHalftone(image, { cellSize: 20, contrast: 0.25, paper: '#808080', inks: { black: { color: '#1a1a2a' } } }),
     );
   });
 

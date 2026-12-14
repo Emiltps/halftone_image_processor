@@ -20,9 +20,10 @@ const test = base.extend({
 
 const preview = (page: Page) => page.getByRole('img', { name: 'Halftone preview' });
 
-/** A short code that changes when the preview does. */
+/** A short code that changes when the preview does. Waits for a pending change to be drawn, which can take a while in CI. */
 const fingerprint = (page: Page) =>
-  preview(page).evaluate((canvas: HTMLCanvasElement) => {
+  preview(page).evaluate(async (canvas: HTMLCanvasElement) => {
+    await new Promise(requestAnimationFrame);
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
     let hash = 0;
     for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data[i]!) | 0;
@@ -184,6 +185,36 @@ test.describe('cropping', () => {
     for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowRight');
     await page.getByRole('button', { name: 'Apply crop' }).click();
     await expect(page.locator('#stats')).toContainText('864 × 720 px');
+  });
+
+  test('keeps a vertical crop at 9:16', async ({ page }) => {
+    const vertical = page.getByRole('radio', { name: 'Vertical 9:16' });
+    const corner = page.getByRole('button', { name: 'Bottom right corner' });
+    await expect(vertical).toBeHidden();
+    await page.getByRole('button', { name: 'Crop image' }).click();
+    await vertical.check();
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText('405 × 720 px');
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await expect(vertical).toBeChecked();
+    await corner.focus();
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp');
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText(/^36[45] × 648 px/);
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await drag(page, corner, 2000, 2000);
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText('405 × 720 px');
+
+    await page.getByRole('button', { name: 'Change crop' }).click();
+    await page.getByRole('radio', { name: 'Any shape' }).check();
+    await corner.focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await expect(page.locator('#stats')).toContainText(/^50[12] × 720 px/);
   });
 });
 
@@ -354,7 +385,8 @@ test.describe('animation', () => {
   });
 
   test('the time slider shows settings between frames until something is edited', async ({ page }) => {
-    await addFrames(page, '10', '30');
+    // Spacing changes by equal ratios, so 20 is halfway.
+    await addFrames(page, '10', '40');
     await spacing(page).fill('20');
     await expect(page.locator('#stats')).toContainText('SVG');
     const between = await fingerprint(page);
@@ -382,6 +414,31 @@ test.describe('animation', () => {
     await expect(page.locator('#clock')).toHaveText('0.5 s / 0.5 s');
     await expect(button(page, 'Play')).toBeVisible();
     expect(await fingerprint(page)).toBe(last);
+  });
+
+  test('loops back to the first frame until paused', async ({ page }) => {
+    await addFrames(page, '20', '30');
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.3');
+    const back = page.getByLabel('Seconds from frame 2 back to frame 1');
+    await expect(back).toBeHidden();
+    await page.getByRole('checkbox', { name: 'Loop' }).check();
+    await back.fill('0.2');
+    await expect(page.locator('#clock')).toHaveText('0.0 s / 0.5 s');
+
+    await button(page, 'Frame 1').click();
+    await expect(page.locator('#stats')).toContainText('SVG');
+    const first = await fingerprint(page);
+    await scrubber(page).fill('0.5');
+    expect(await fingerprint(page)).toBe(first);
+
+    await button(page, 'Play').click();
+    await page.waitForTimeout(1500);
+    await button(page, 'Pause').click();
+    await expect(button(page, 'Play')).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'Loop' }).uncheck();
+    await expect(back).toBeHidden();
+    await expect(page.locator('#clock')).toContainText('/ 0.3 s');
   });
 
   test('keeps times within range', async ({ page }) => {
@@ -419,19 +476,39 @@ test.describe('animation', () => {
     await expect(page.locator('#video-error')).toBeEmpty();
 
     await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.5');
-    const saved = page.waitForEvent('download', { timeout: 60_000 });
-    await button(page, 'Download MP4').click();
-    const result = await saved;
-    expect(result.suggestedFilename()).toBe('sample-halftone.mp4');
-    const input = new Input({
-      source: new BufferSource(new Uint8Array(await readFile(await result.path()))),
-      formats: ALL_FORMATS,
-    });
-    const track = (await input.getPrimaryVideoTrack())!;
-    expect([await track.getDisplayWidth(), await track.getDisplayHeight()]).toEqual([1920, 1440]);
+    const video = async () => {
+      const saved = page.waitForEvent('download', { timeout: 60_000 });
+      await button(page, 'Download MP4').click();
+      const result = await saved;
+      expect(result.suggestedFilename()).toBe('sample-halftone.mp4');
+      const input = new Input({
+        source: new BufferSource(new Uint8Array(await readFile(await result.path()))),
+        formats: ALL_FORMATS,
+      });
+      const track = (await input.getPrimaryVideoTrack())!;
+      return {
+        size: [await track.getDisplayWidth(), await track.getDisplayHeight()],
+        pictures: (await track.computePacketStats()).packetCount,
+        length: await input.computeDuration(),
+      };
+    };
+    const single = await video();
+    expect(single.size).toEqual([1920, 1440]);
     // 15 steps and the last frame, at 30 a second.
-    expect((await track.computePacketStats()).packetCount).toBe(16);
-    expect(await input.computeDuration()).toBeCloseTo(16 / 30, 1);
+    expect(single.pictures).toBe(16);
+    expect(single.length).toBeCloseTo(16 / 30, 1);
+
+    // A vertical loop fills a phone screen, and does not show its first picture twice.
+    await button(page, 'Frame 1').click();
+    await page.getByRole('button', { name: 'Crop image' }).click();
+    await page.getByRole('radio', { name: 'Vertical 9:16' }).check();
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await button(page, 'Update frame').click();
+    await page.getByRole('checkbox', { name: 'Loop' }).check();
+    await page.getByLabel('Seconds from frame 2 back to frame 1').fill('0.5');
+    const loop = await video();
+    expect(loop.size).toEqual([1080, 1920]);
+    expect(loop.pictures).toBe(30);
   });
 });
 

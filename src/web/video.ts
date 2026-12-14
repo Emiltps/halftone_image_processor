@@ -5,8 +5,17 @@ const MAX_EDGE = 1920;
 /** Several times more than usual for video, because moving dots blur easily. */
 const BITS_PER_PIXEL = 0.8;
 
-/** Video size for an image: its usual export size within Full HD, in the even numbers that encoders need. */
+/** What Reels, Stories and TikTok show full screen. */
+export const VERTICAL: Size = { width: 1080, height: 1920 };
+
+/** Whether a picture is 9:16, give or take the rounding of its sides to whole pixels. */
+export function isVertical({ width, height }: Size): boolean {
+  return Math.abs(width - (height * VERTICAL.width) / VERTICAL.height) < 1.6;
+}
+
+/** Video size for an image: full size for 9:16, or its usual export size within Full HD, in the even numbers that encoders need. */
 export function videoSize(image: Size): Size {
+  if (isVertical(image)) return { ...VERTICAL };
   const { width, height } = exportSize(image);
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const even = (v: number) => Math.max(2, Math.round((v * scale) / 2) * 2);
@@ -17,6 +26,8 @@ export interface VideoOptions {
   size: Size;
   /** Length in seconds. */
   length: number;
+  /** The end is the same as the start, so leave it out. Showing it twice would make the loop stutter. */
+  loop: boolean;
   /** Draw the picture for a time, at exactly the given size. */
   draw: (canvas: HTMLCanvasElement, time: number) => void;
   /** Called with the share that is done, 0 to 1. */
@@ -43,7 +54,7 @@ function breathe(): Promise<void> {
 }
 
 /** Encode an MP4 one picture at a time, so slow drawing never drops any. */
-export async function createVideo({ size, length, draw, onProgress, signal }: VideoOptions): Promise<Video> {
+export async function createVideo({ size, length, loop, draw, onProgress, signal }: VideoOptions): Promise<Video> {
   // Large, and only needed here.
   const { BufferTarget, CanvasSource, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, Quality } =
     await import('mediabunny');
@@ -59,14 +70,15 @@ export async function createVideo({ size, length, draw, onProgress, signal }: Vi
   output.addVideoTrack(source, { frameRate: FPS });
   try {
     await output.start();
-    // One more picture than there are steps, so the last keyframe is shown.
     const steps = Math.max(1, Math.round(length * FPS));
-    for (let i = 0; i <= steps; i++) {
+    // One more picture than there are steps, so the last keyframe is shown.
+    const pictures = loop ? steps : steps + 1;
+    for (let i = 0; i < pictures; i++) {
       await breathe();
       signal.throwIfAborted();
       draw(canvas, (i / steps) * length);
       await source.add(i / FPS, 1 / FPS);
-      onProgress((i + 1) / (steps + 1));
+      onProgress((i + 1) / pictures);
     }
     await output.finalize();
     signal.throwIfAborted();

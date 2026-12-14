@@ -28,7 +28,7 @@ import { $, setText } from './dom.ts';
 import { createInkControl, type InkControl } from './inks.ts';
 import { drawFitted, drawHalftone } from './preview.ts';
 import { createTimeline } from './timeline.ts';
-import { createVideo, videoSize } from './video.ts';
+import { createVideo, isVertical, VERTICAL, videoSize } from './video.ts';
 
 /** Larger images are shrunk to this before screening, as in the CLI. */
 const MAX_EDGE = 1600;
@@ -171,6 +171,7 @@ function loadFrame(saved: Keyframe): void {
 
 async function downloadVideo(
   frames: Keyframe[],
+  loop: boolean,
   onProgress: (done: number) => void,
   signal: AbortSignal,
 ): Promise<string> {
@@ -180,6 +181,7 @@ async function downloadVideo(
   const { file, playsAnywhere } = await createVideo({
     size,
     length: timelineLength(frames),
+    loop,
     draw: (canvas, time) => drawFitted(canvas, animateVideo(frames, time).halftone, size),
     onProgress,
     signal,
@@ -370,6 +372,16 @@ document.addEventListener('drop', (event) => {
 const cropper = createCropper($('#cropper'));
 const cropStart = $<HTMLButtonElement>('#crop-start');
 const cropRemove = $<HTMLButtonElement>('#crop-remove');
+const cropShapes = document.querySelectorAll<HTMLInputElement>('input[name=crop-shape]');
+
+/** Keep the crop at 9:16, or let it take any shape. */
+function setCropShape(vertical: boolean): void {
+  for (const radio of cropShapes) radio.checked = (radio.value === 'vertical') === vertical;
+  cropper.setShape(vertical ? VERTICAL.width / VERTICAL.height : null);
+}
+for (const radio of cropShapes) {
+  radio.addEventListener('change', () => setCropShape(radio.value === 'vertical'));
+}
 
 function showCropper(open: boolean): void {
   // The strip would leave little room for the image.
@@ -378,11 +390,12 @@ function showCropper(open: boolean): void {
     leaveAnimation();
     preview.hidden = true;
     cropper.open(source, source.width, source.height, crop);
+    setCropShape(crop !== null && isVertical(pixelArea(crop)));
   } else {
     cropper.close();
     preview.hidden = false;
   }
-  $('#crop-apply').hidden = $('#crop-cancel').hidden = !open;
+  $('#crop-apply').hidden = $('#crop-cancel').hidden = $('#crop-shape').hidden = !open;
   cropStart.hidden = open;
   cropStart.textContent = crop ? 'Change crop' : 'Crop image';
   cropRemove.hidden = open || !crop;
