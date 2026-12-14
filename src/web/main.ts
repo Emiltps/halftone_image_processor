@@ -1,14 +1,17 @@
 import {
   createHalftone,
+  cropToPixels,
   DEFAULTS,
   INKS,
   toSVG,
+  type Crop,
   type Halftone,
   type HalftoneOptions,
   type Ink,
   type Raster,
 } from '../core/index.ts';
 import { createSample } from '../sample.ts';
+import { createCropper } from './crop.ts';
 import { drawDial, drawHalftone } from './preview.ts';
 
 /** Larger images are shrunk to this before screening, as in the CLI. */
@@ -25,10 +28,35 @@ const stats = $('#stats');
 const errorText = $('#error');
 const fileInput = $<HTMLInputElement>('#file');
 
-let image: Raster = createSample();
+/** The opened image at full size. Crops are always taken from this. */
+let source: ImageBitmap | HTMLCanvasElement = sampleCanvas();
+let crop: Crop | null = null;
+let image: Raster = readSource();
 let imageName = 'sample';
 let options: HalftoneOptions = structuredClone(DEFAULTS);
 let halftone: Halftone;
+
+function sampleCanvas(): HTMLCanvasElement {
+  const { width, height, data } = createSample();
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+  return canvas;
+}
+
+/** Read the cropped part of the source, shrunk if it is very large. */
+function readSource(): Raster {
+  const area = cropToPixels(source.width, source.height, crop ?? { x: 0, y: 0, width: 1, height: 1 });
+  const scale = Math.min(1, MAX_EDGE / Math.max(area.width, area.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(area.width * scale));
+  canvas.height = Math.max(1, Math.round(area.height * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, area.left, area.top, area.width, area.height, 0, 0, canvas.width, canvas.height);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
 
 // Rendering
 
@@ -55,9 +83,12 @@ function scheduleRender(): void {
   if (!frame) frame = requestAnimationFrame(render);
 }
 
-// Dot controls
+// Sliders
 
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}`;
 const sliders = {
+  brightness: signed,
+  contrast: signed,
   cellSize: (v: number) => `${v} px`,
   dotScale: (v: number) => `${Math.round(v * 100)}%`,
   blackAmount: (v: number) => `${Math.round(v * 100)}%`,
@@ -183,15 +214,11 @@ async function openFile(file: File): Promise<void> {
   try {
     const bitmap = await createImageBitmap(file);
     if (load !== latestLoad) return;
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if (source instanceof ImageBitmap) source.close();
+    source = bitmap;
+    crop = null;
+    image = readSource();
+    showCropper(false);
     imageName = file.name.replace(/\.[^.]+$/, '') || 'image';
     scheduleRender();
   } catch {
@@ -219,6 +246,49 @@ document.addEventListener('drop', (event) => {
   document.body.classList.remove('dropping');
   const file = event.dataTransfer?.files[0];
   if (file) void openFile(file);
+});
+
+// Cropping
+
+const cropper = createCropper($('#cropper'));
+const cropStart = $<HTMLButtonElement>('#crop-start');
+const cropRemove = $<HTMLButtonElement>('#crop-remove');
+
+function showCropper(open: boolean): void {
+  if (open) {
+    preview.hidden = true;
+    cropper.open(source, source.width, source.height, crop);
+  } else {
+    cropper.close();
+    preview.hidden = false;
+  }
+  $('#crop-apply').hidden = $('#crop-cancel').hidden = !open;
+  cropStart.hidden = open;
+  cropStart.textContent = crop ? 'Change crop' : 'Crop image';
+  cropRemove.hidden = open || !crop;
+  // The preview is out of sight while cropping, so wait until it is back.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[id^=download]')) button.disabled = open;
+}
+
+function applyCrop(next: Crop | null): void {
+  crop = next;
+  image = readSource();
+  scheduleRender();
+  showCropper(false);
+  cropStart.focus();
+}
+
+function cancelCrop(): void {
+  showCropper(false);
+  cropStart.focus();
+}
+
+cropStart.addEventListener('click', () => showCropper(true));
+cropRemove.addEventListener('click', () => applyCrop(null));
+$('#crop-apply').addEventListener('click', () => applyCrop(cropper.value()));
+$('#crop-cancel').addEventListener('click', cancelCrop);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#cropper').hidden) cancelCrop();
 });
 
 // Downloads

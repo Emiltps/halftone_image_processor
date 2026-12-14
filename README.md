@@ -17,6 +17,8 @@ npm run dev
 
 Open the address it prints, then drop an image on the page. Images are processed in your browser and never uploaded.
 
+Flat photos often need more contrast to work well as dots. Brightness changes the midtones and keeps white paper clean. Crop uses the original image, so a small part of a large photo keeps its detail.
+
 Download the result as SVG to scale or edit it, or as JPG to share it. The JPG is twice the size of the image, up to 2400 pixels on the long edge.
 
 ## Command line
@@ -25,6 +27,9 @@ Download the result as SVG to scale or edit it, or as JPG to share it. The JPG i
 # One image
 npm run halftone -- photo.jpg -o photo.svg --cell 10
 
+# The right half, with more contrast
+npm run halftone -- photo.jpg -o half.svg --crop 0.5,0,0.5,1 --contrast 0.3
+
 # A folder, with an extra SVG for each ink
 npm run halftone -- photos/ -o out/ --separate
 ```
@@ -32,6 +37,9 @@ npm run halftone -- photos/ -o out/ --separate
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o`, `--output` | Output file, or folder when the input is a folder | `<name>-halftone.svg` beside the image |
+| `--brightness` | Lighten or darken midtones, -1 to 1 | `0` |
+| `--contrast` | Strengthen or flatten tones, -1 to 1 | `0` |
+| `--crop` | Part to keep: left,top,width,height as fractions from 0 to 1 | whole image |
 | `--cell` | Distance between dots, in pixels | `8` |
 | `--scale` | Dot size multiplier | `1` |
 | `--min-dot` | Leave out dots with a smaller radius, in pixels | `0.2` |
@@ -44,7 +52,7 @@ npm run halftone -- photos/ -o out/ --separate
 | `--separate` | Also write one SVG per ink, without paper | off |
 | `--force` | Overwrite existing files | off |
 
-Put quotes around hex colours, because `#` starts a comment in some shells. If a list starts with a minus sign, join it with `=`, as in `--angles=-15,75,0,45`.
+Put quotes around hex colours, because `#` starts a comment in some shells. Join values that start with a minus sign using `=`, as in `--brightness=-0.2`.
 
 ## Working with the SVG
 
@@ -56,9 +64,10 @@ Small dot spacing makes large files. The 960 x 720 sample has about 30,000 dots 
 
 ## How it works
 
-1. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage.
-2. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell.
-3. **Export:** dots are written as one path per ink.
+1. **Adjust:** the image is cropped, then its brightness and contrast are changed.
+2. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage.
+3. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell.
+4. **Export:** dots are written as one path per ink.
 
 The CMYK split is made for artwork. It does not use ICC profiles, so do not rely on it to predict colours on a printing press.
 

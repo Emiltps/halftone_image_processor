@@ -7,7 +7,8 @@ description: Add a new image effect, dot shape, colour split or output option ac
 
 Work from the core outwards, so both interfaces share one implementation.
 
-1. **Find where it fits.** The pipeline has three stages:
+1. **Find where it fits.** The pipeline has four stages:
+   - Adjustments, image to image: `src/core/adjust.ts`
    - Colour split, image to ink planes: `src/core/color.ts`
    - Screening, plane to marks: `src/core/halftone.ts`
    - Output, marks to a file: `src/core/svg.ts`
