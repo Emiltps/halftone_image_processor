@@ -38,11 +38,11 @@
 
       <fieldset>
         <legend>Image</legend>
-        <label class="slider">
+        <label class="slider" for="brightness">
           <span>Brightness</span><output id="brightness-value"></output>
           <input type="range" id="brightness" min="-1" max="1" step="0.05" />
         </label>
-        <label class="slider">
+        <label class="slider" for="contrast">
           <span>Contrast</span><output id="contrast-value"></output>
           <input type="range" id="contrast" min="-1" max="1" step="0.05" />
         </label>
@@ -56,15 +56,15 @@
 
       <fieldset>
         <legend>Dots</legend>
-        <label class="slider">
+        <label class="slider" for="cellSize">
           <span>Spacing</span><output id="cellSize-value"></output>
           <input type="range" id="cellSize" min="3" max="40" step="0.5" />
         </label>
-        <label class="slider">
+        <label class="slider" for="dotScale">
           <span>Size</span><output id="dotScale-value"></output>
           <input type="range" id="dotScale" min="0.3" max="1.5" step="0.05" />
         </label>
-        <label class="slider" id="blackAmount-row">
+        <label class="slider" id="blackAmount-row" for="blackAmount">
           <span>Grey printed in black</span><output id="blackAmount-value"></output>
           <input type="range" id="blackAmount" min="0" max="1" step="0.05" />
         </label>

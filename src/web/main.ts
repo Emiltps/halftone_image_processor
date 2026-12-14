@@ -307,13 +307,21 @@ function currentSize(): Size {
   return exportSize(image, chosenWidth ?? undefined);
 }
 
+/**
+ * Leaving a size box refreshes the buttons in the middle of the click that
+ * caused it. Safari drops the click if the text is replaced, even by the same.
+ */
+function setText(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 /** Refresh the export controls, leaving the box being typed in alone. */
 function syncExport(typing?: HTMLInputElement): void {
   $('#format-hint').textContent = FORMAT_HINTS[format];
   $('#size').hidden = format === 'svg';
   $('#transparent-row').hidden = format === 'jpg';
-  downloadButton.textContent = `Download ${format.toUpperCase()}`;
-  inksButton.textContent = `Download each ink as ${format.toUpperCase()}`;
+  setText(downloadButton, `Download ${format.toUpperCase()}`);
+  setText(inksButton, `Download each ink as ${format.toUpperCase()}`);
 
   let valid = true;
   try {
