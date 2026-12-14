@@ -1,3 +1,69 @@
 # Halftone Image Processor
 
-Turn images into layered CMYK halftone dots, exported as SVG.
+Turn images into layered CMYK halftone dots, exported as SVG. Use it in the browser with a live preview, or from the command line for whole folders.
+
+![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
+
+## Get started
+
+You need [Node.js](https://nodejs.org) 24 or newer.
+
+```sh
+git clone https://github.com/Emiltps/halftone_image_processor.git
+cd halftone_image_processor
+npm ci
+npm run dev
+```
+
+Open the address it prints, then drop an image on the page. Images are processed in your browser and never uploaded.
+
+## Command line
+
+```sh
+# One image
+npm run halftone -- photo.jpg -o photo.svg --cell 10
+
+# A folder, with an extra SVG for each ink
+npm run halftone -- photos/ -o out/ --separate
+```
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `-o`, `--output` | Output file, or folder when the input is a folder | `<name>-halftone.svg` beside the image |
+| `--cell` | Distance between dots, in pixels | `8` |
+| `--scale` | Dot size multiplier | `1` |
+| `--min-dot` | Leave out dots with a smaller radius, in pixels | `0.2` |
+| `--black` | How much grey moves into black ink, 0 to 1 | `1` |
+| `--angles` | Dot angles for C,M,Y,K | `15,75,0,45` |
+| `--colors` | Hex colours for C,M,Y,K | `#00aeef,#ec008c,#fff200,#1a1a1a` |
+| `--inks` | Inks to use, such as `cyan,black` | all |
+| `--paper` | Paper colour | `#ffffff` |
+| `--max-size` | Shrink the long edge to this many pixels first | `1600` |
+| `--separate` | Also write one SVG per ink, without paper | off |
+| `--force` | Overwrite existing files | off |
+
+Put quotes around hex colours, because `#` starts a comment in some shells. If a list starts with a minus sign, join it with `=`, as in `--angles=-15,75,0,45`.
+
+## Working with the SVG
+
+Each ink is one group, named `cyan`, `magenta`, `yellow` or `black`, above a `paper` rectangle. The inks mix using the `multiply` blend mode.
+
+Output has been checked in Chrome and librsvg. It has not been tested in Illustrator, Figma or Inkscape. If the top ink hides the others there, set each ink layer to Multiply.
+
+Small dot spacing makes large files. The 960 x 720 sample has about 30,000 dots and takes 1.8 MB.
+
+## How it works
+
+1. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage.
+2. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell.
+3. **Export:** dots are written as one path per ink.
+
+The CMYK split is made for artwork. It does not use ICC profiles, so do not rely on it to predict colours on a printing press.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
