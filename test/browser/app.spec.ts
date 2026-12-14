@@ -71,6 +71,7 @@ test.describe('settings', () => {
     ['Spacing', '14', '14 px'],
     ['Size', '0.8', '80%'],
     ['Grey printed in black', '0.5', '50%'],
+    ['Misalignment', '6', '6 px'],
   ] as const) {
     test(`${label} changes the preview`, async ({ page }) => {
       const slider = page.getByRole('slider', { name: new RegExp(`^${label}`) });
@@ -104,6 +105,20 @@ test.describe('settings', () => {
     await page.mouse.move(x + 30, y + 30, { steps: 4 });
     await page.mouse.up();
     await expect(dial).toHaveAttribute('aria-valuenow', '45');
+  });
+
+  test('misaligned inks can be shuffled', async ({ page }) => {
+    const shuffle = page.getByRole('button', { name: 'Shuffle directions' });
+    await expect(shuffle).toBeDisabled();
+    await page.getByRole('slider', { name: /^Misalignment/ }).fill('10');
+    await expectPreviewChange(page, () => shuffle.click());
+
+    // Frames remember the directions they were saved with.
+    const saved = await fingerprint(page);
+    await page.getByRole('button', { name: 'Add frame' }).click();
+    await expectPreviewChange(page, () => shuffle.click());
+    await page.getByRole('button', { name: 'Frame 1', exact: true }).click();
+    expect(await fingerprint(page)).toBe(saved);
   });
 
   test('reset brings back the original settings', async ({ page }) => {
@@ -259,6 +274,7 @@ test.describe('custom inks', () => {
 test.describe('downloads', () => {
   test('SVG matches the preview', async ({ page }) => {
     await page.getByRole('slider', { name: /^Spacing/ }).fill('16');
+    await page.getByRole('slider', { name: /^Misalignment/ }).fill('10');
     const { name, file } = await download(page, 'Download SVG');
     expect(name).toBe('sample-halftone.svg');
     expect(file.toString()).toContain('viewBox="0 0 960 720"');

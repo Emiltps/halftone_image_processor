@@ -30,6 +30,12 @@ export interface Dot {
   r: number;
 }
 
+/** A distance to the right and down, in image pixels. */
+export interface Offset {
+  x: number;
+  y: number;
+}
+
 export interface InkOptions {
   enabled: boolean;
   /** Screen angle in degrees. */
@@ -38,6 +44,8 @@ export interface InkOptions {
   color: string;
   /** Share of the normal ink coverage, 0 to 1. Used to fade inks in and out. Defaults to 1. */
   amount?: number;
+  /** Where this ink is printed. Defaults to a place chosen by misalignment and shuffle. */
+  offset?: Offset;
 }
 
 export interface HalftoneOptions {
@@ -53,6 +61,10 @@ export interface HalftoneOptions {
   minDot: number;
   /** How much of the shared grey moves into black ink, 0 to 1. */
   blackAmount: number;
+  /** The furthest an ink can be printed from its place, in image pixels. The darkest ink never moves. */
+  misalignment: number;
+  /** Whole number that picks the directions inks move in. */
+  shuffle: number;
   /** Hex colour behind the dots. */
   paper: string;
   inks: Record<Ink, InkOptions>;

@@ -16,3 +16,4 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - PNG and JPG export at a size you choose, with an optional transparent background for PNG and SVG
 - Animation in the browser app: save settings as frames on a timeline, set the time between them, and download an MP4. Movement starts and stops gently, and can loop
 - Vertical 9:16 crop, which makes 1080 x 1920 videos
+- Misalignment, which prints inks slightly out of place like a real press

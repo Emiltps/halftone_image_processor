@@ -44,6 +44,8 @@ Options
       --scale <n>       Dot size multiplier (default ${DEFAULTS.dotScale})
       --min-dot <px>    Leave out dots with a smaller radius (default ${DEFAULTS.minDot})
       --black <0-1>     How much grey moves into black ink (default ${DEFAULTS.blackAmount})
+      --misalign <px>   Print inks up to this far out of place (default ${DEFAULTS.misalignment})
+      --shuffle <n>     Whole number that picks the directions for --misalign (default ${DEFAULTS.shuffle})
       --angles <list>   Screen angles for C,M,Y,K, or for each palette ink (CMYK default ${INKS.map((i) => DEFAULTS.inks[i].angle)})
       --colors <list>   Hex colours for C,M,Y,K
       --inks <list>     Inks to use, such as cyan,black (default all)
@@ -121,6 +123,8 @@ async function main(): Promise<void> {
       scale: { type: 'string' },
       'min-dot': { type: 'string' },
       black: { type: 'string' },
+      misalign: { type: 'string' },
+      shuffle: { type: 'string' },
       angles: { type: 'string' },
       colors: { type: 'string' },
       inks: { type: 'string' },
@@ -179,6 +183,11 @@ async function main(): Promise<void> {
   if (values.scale) settings.dotScale = toNumber('scale', values.scale);
   if (values['min-dot']) settings.minDot = toNumber('min-dot', values['min-dot']);
   if (values.black) settings.blackAmount = toNumber('black', values.black);
+  if (values.misalign) settings.misalignment = toNumber('misalign', values.misalign);
+  if (values.shuffle) {
+    if (!values.misalign) throw new Error('--shuffle only works with --misalign');
+    settings.shuffle = toNumber('shuffle', values.shuffle);
+  }
   if (values.paper) settings.paper = values.paper;
   INKS.forEach((ink, i) => {
     settings.inks![ink] = {

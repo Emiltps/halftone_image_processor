@@ -1,4 +1,5 @@
 import { createHalftone } from './halftone.ts';
+import { placeInks } from './misalign.ts';
 import { mixColors } from './palette.ts';
 import { INKS, type Crop, type Halftone, type HalftoneOptions, type InkOptions, type Raster } from './types.ts';
 
@@ -78,6 +79,7 @@ function mixInk(a: InkOptions, b: InkOptions, t: number): InkOptions {
     angle: mixAngles(a.angle, b.angle, t),
     color: mixColors(a.color, b.color, t),
     amount: mix(amountOf(a), amountOf(b), t),
+    offset: { x: mix(a.offset?.x ?? 0, b.offset?.x ?? 0, t), y: mix(a.offset?.y ?? 0, b.offset?.y ?? 0, t) },
   };
 }
 
@@ -98,9 +100,12 @@ function fade(options: HalftoneOptions, share: number): HalftoneOptions {
  * Matching inks change into each other. Different sets, such as CMYK and a
  * palette, are both drawn while one shrinks and the other grows.
  */
-export function createTween(image: Raster, a: HalftoneOptions, b: HalftoneOptions, t: number): Halftone {
-  if (t <= 0) return createHalftone(image, a);
-  if (t >= 1) return createHalftone(image, b);
+export function createTween(image: Raster, start: HalftoneOptions, end: HalftoneOptions, t: number): Halftone {
+  if (t <= 0) return createHalftone(image, start);
+  if (t >= 1) return createHalftone(image, end);
+  // Work out where each ink is at both ends, so it can slide from one place to the other.
+  const a = placeInks(start);
+  const b = placeInks(end);
 
   const shared = {
     brightness: mix(a.brightness, b.brightness, t),

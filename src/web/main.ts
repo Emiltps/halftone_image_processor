@@ -216,13 +216,17 @@ const sliders = {
   cellSize: (v: number) => `${v} px`,
   dotScale: (v: number) => `${Math.round(v * 100)}%`,
   blackAmount: (v: number) => `${Math.round(v * 100)}%`,
+  misalignment: (v: number) => (v ? `${v} px` : 'Off'),
 };
 type SliderKey = keyof typeof sliders;
 const sliderKeys = Object.keys(sliders) as SliderKey[];
 
+const shuffleButton = $<HTMLButtonElement>('#shuffle');
+
 function syncSlider(key: SliderKey): void {
   $<HTMLInputElement>(`#${key}`).value = String(options[key]);
   $(`#${key}-value`).textContent = sliders[key](options[key]);
+  shuffleButton.disabled = options.misalignment === 0;
 }
 
 for (const key of sliderKeys) {
@@ -233,6 +237,11 @@ for (const key of sliderKeys) {
     scheduleRender();
   });
 }
+
+shuffleButton.addEventListener('click', () => {
+  options.shuffle++;
+  scheduleRender();
+});
 
 const paperInput = $<HTMLInputElement>('#paper');
 paperInput.addEventListener('input', () => {
