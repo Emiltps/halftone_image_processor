@@ -1,10 +1,11 @@
 # Halftone Image Processor
 
-Turns images into layered CMYK halftone dots as SVG. One core is shared by a browser app and a command line tool.
+Turns images into layered halftone dots, in CMYK or custom inks, as SVG, PNG or JPG. One core is shared by a browser app and a command line tool.
 
 ## Commands
 
 - `npm run check`: type check, test and build. Run it before every commit.
+- `npm run test:browser`: Playwright tests of the built app. Run them after changing `src/web`.
 - `npm run sample`: write a comparison to `out/sample` and check tone
 - `npm run dev`: browser app
 - `npm run halftone -- <image> -o out/result.svg`: command line tool

@@ -54,15 +54,19 @@ export interface HalftoneOptions {
   /** Hex colour behind the dots. */
   paper: string;
   inks: Record<Ink, InkOptions>;
+  /** Print with these 2 to 6 inks instead of CMYK. */
+  palette: InkOptions[] | null;
 }
 
 /** Options as callers supply them. Anything left out uses the default. */
-export type HalftoneInput = Partial<Omit<HalftoneOptions, 'inks'>> & {
+export type HalftoneInput = Partial<Omit<HalftoneOptions, 'inks' | 'palette'>> & {
   inks?: Partial<Record<Ink, Partial<InkOptions>>>;
+  palette?: (Pick<InkOptions, 'color'> & Partial<InkOptions>)[] | null;
 };
 
 export interface Layer {
-  ink: Ink;
+  /** A CMYK ink name, or ink-1, ink-2 and so on for a palette. */
+  ink: string;
   color: string;
   dots: Dot[];
 }

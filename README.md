@@ -1,6 +1,6 @@
 # Halftone Image Processor
 
-Turn images into layered CMYK halftone dots, exported as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
+Turn images into layered halftone dots, in CMYK or your own ink colours, and export them as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
 
 ![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
 
@@ -17,6 +17,8 @@ npm run dev
 
 Open the address it prints, then drop an image on the page. Images are processed in your browser and never uploaded.
 
+Choose My colours to print with 2 to 6 inks of your own, as in riso or screen printing. Pick each colour yourself, or find colours in the image. Every part of the image is matched to the closest mix of those inks, including the colours they make where dots overlap. A dark ink gives deeper shadows.
+
 Flat photos often need more contrast to work well as dots. Brightness changes the midtones and keeps white paper clean. Crop uses the original image, so a small part of a large photo keeps its detail.
 
 Download the result as SVG to scale or edit it, or as PNG or JPG at the size you choose. Dots are drawn at the final size, so large pictures stay sharp. The limit is 12,000 pixels on the long edge and 80 megapixels in total. For print, multiply the size in inches by 300: A3 is 3508 x 4961 pixels.
@@ -29,6 +31,10 @@ npm run halftone -- photo.jpg -o photo.svg --cell 10
 
 # The right half, with more contrast
 npm run halftone -- photo.jpg -o half.svg --crop 0.5,0,0.5,1 --contrast 0.3
+
+# Three riso colours, then four colours found in the photo
+npm run halftone -- photo.jpg -o riso.svg --palette "#0078bf,#ff48b0,#ffe800"
+npm run halftone -- photo.jpg -o found.svg --palette 4
 
 # A large PNG without paper
 npm run halftone -- photo.jpg -o poster.png --width 5000 --transparent
@@ -50,7 +56,8 @@ npm run halftone -- photos/ -o out/ --separate
 | `--scale` | Dot size multiplier | `1` |
 | `--min-dot` | Leave out dots with a smaller radius, in pixels | `0.2` |
 | `--black` | How much grey moves into black ink, 0 to 1 | `1` |
-| `--angles` | Dot angles for C,M,Y,K | `15,75,0,45` |
+| `--palette` | Print with 2 to 6 hex colours instead of CMYK, or give a number to find that many in each image | CMYK |
+| `--angles` | Dot angles for C,M,Y,K, or one for each palette ink | `15,75,0,45` |
 | `--colors` | Hex colours for C,M,Y,K | `#00aeef,#ec008c,#fff200,#1a1a1a` |
 | `--inks` | Inks to use, such as `cyan,black` | all |
 | `--paper` | Paper colour | `#ffffff` |
@@ -64,7 +71,7 @@ Large PNG and JPG files take longer on the command line than in the browser: a f
 
 ## Working with the SVG
 
-Each ink is one group, named `cyan`, `magenta`, `yellow` or `black`, above a `paper` rectangle. The inks mix using the `multiply` blend mode.
+Each ink is one group, named `cyan`, `magenta`, `yellow` and `black`, or `ink-1`, `ink-2` and so on for your own colours, above a `paper` rectangle. The inks mix using the `multiply` blend mode.
 
 Output has been checked in Chrome and librsvg. It has not been tested in Illustrator, Figma or Inkscape. If the top ink hides the others there, set each ink layer to Multiply.
 
@@ -73,11 +80,11 @@ Small dot spacing makes large files. The 960 x 720 sample has about 30,000 dots 
 ## How it works
 
 1. **Adjust:** the image is cropped, then its brightness and contrast are changed.
-2. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage.
+2. **Separate:** each pixel is converted to linear light and split into cyan, magenta, yellow and black coverage. With your own inks, it is matched to the mix that looks closest.
 3. **Screen:** each ink gets its own rotated grid. Every cell is averaged and becomes one dot sized to cover that share of the cell.
 4. **Export:** dots are written as one path per ink.
 
-The CMYK split is made for artwork. It does not use ICC profiles, so do not rely on it to predict colours on a printing press.
+Colour separation is made for artwork. It does not use ICC profiles, so do not rely on it to predict colours on a printing press.
 
 ## Contributing
 

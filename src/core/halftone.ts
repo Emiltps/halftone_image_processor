@@ -1,7 +1,8 @@
 import { adjustTone } from './adjust.ts';
 import { separateCMYK } from './color.ts';
-import { resolveOptions } from './options.ts';
-import { INKS, type Dot, type Halftone, type HalftoneInput, type Plane, type Raster } from './types.ts';
+import { listInks, resolveOptions } from './options.ts';
+import { separatePalette } from './palette.ts';
+import { INKS, type Dot, type Halftone, type HalftoneInput, type Layer, type Plane, type Raster } from './types.ts';
 
 /** At this radius, in cells, dots reach the cell corners and leave no paper. */
 const FULL_RADIUS = Math.SQRT1_2;
@@ -97,15 +98,16 @@ export function generateDots(plane: Plane, options: ScreenOptions): Dot[] {
 /** Adjust an image, split it into inks and screen each enabled one. */
 export function createHalftone(image: Raster, input?: HalftoneInput): Halftone {
   const options = resolveOptions(input);
-  const planes = separateCMYK(adjustTone(image, options.brightness, options.contrast), options.blackAmount);
-  return {
-    width: image.width,
-    height: image.height,
-    paper: options.paper,
-    layers: INKS.filter((ink) => options.inks[ink].enabled).map((ink) => ({
-      ink,
-      color: options.inks[ink].color,
-      dots: generateDots(planes[ink], { ...options, angle: options.inks[ink].angle }),
-    })),
-  };
+  const adjusted = adjustTone(image, options.brightness, options.contrast);
+  const inks = listInks(options);
+  const cmyk = options.palette ? null : separateCMYK(adjusted, options.blackAmount);
+  const planes = options.palette
+    ? separatePalette(adjusted, options.palette.map((ink) => ink.color))
+    : INKS.map((ink) => cmyk![ink]);
+
+  const layers: Layer[] = [];
+  inks.forEach(({ id, enabled, angle, color }, i) => {
+    if (enabled) layers.push({ ink: id, color, dots: generateDots(planes[i]!, { ...options, angle }) });
+  });
+  return { width: image.width, height: image.height, paper: options.paper, layers };
 }

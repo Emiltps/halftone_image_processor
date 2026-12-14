@@ -12,4 +12,5 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Command line tool for single images and folders
 - Browser app with live preview
 - Brightness, contrast and crop, applied before the dots are made
+- Custom inks: print with 2 to 6 colours you pick, or ones found in the image, instead of CMYK
 - PNG and JPG export at a size you choose, with an optional transparent background for PNG and SVG

@@ -2,22 +2,23 @@
 
 ## Set up
 
-Use Node.js 24 or newer, then run `npm ci`.
+Use Node.js 24 or newer, then run `npm ci`. For the browser tests, also run `npx playwright install chromium webkit` once. CI runs all of the checks below.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the browser app |
 | `npm run halftone -- --help` | Run the command line tool |
 | `npm test` | Run the tests |
+| `npm run test:browser` | Test the built app in Chromium and WebKit, the engine Safari uses |
 | `npm run sample` | Write a source and halftone comparison to `out/sample` |
-| `npm run check` | Type check, test and build, as CI does |
+| `npm run check` | Type check, test and build |
 
 ## Project layout
 
 - `src/core`: colour separation, dots and SVG. No browser or Node APIs, which `npm run typecheck` enforces.
 - `src/cli`: command line tool
 - `src/web`: browser app
-- `test`: tests for the core and the command line tool
+- `test`: tests for the core and the command line tool, with browser tests in `test/browser`
 
 ## Make a change
 

@@ -1,8 +1,8 @@
-import type { Dot, Halftone, Ink } from './types.ts';
+import type { Dot, Halftone } from './types.ts';
 
 export interface SVGOptions {
   /** Inks to write. Defaults to every layer in the halftone. */
-  inks?: readonly Ink[];
+  inks?: readonly string[];
   /** Draw the paper colour behind the dots. Defaults to true. */
   paper?: boolean;
 }

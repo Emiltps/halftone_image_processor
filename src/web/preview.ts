@@ -1,4 +1,4 @@
-import { exportSize, generateDots, type Dot, type Halftone, type Ink, type Size } from '../core/index.ts';
+import { exportSize, generateDots, type Dot, type Halftone, type Size } from '../core/index.ts';
 
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const result = canvas.getContext('2d');
@@ -20,7 +20,7 @@ export interface DrawOptions {
   /** Draw the paper colour behind the dots. Defaults to true. */
   paper?: boolean;
   /** Draw a single ink instead of all of them. */
-  ink?: Ink;
+  ink?: string;
 }
 
 /** Draw a halftone. Dots are drawn at the final size, so they stay sharp. */
