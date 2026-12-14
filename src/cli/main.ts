@@ -7,7 +7,11 @@ import {
   cropToPixels,
   DEFAULTS,
   exportSize,
+  findPalette,
   INKS,
+  listInks,
+  PALETTE_ANGLES,
+  PALETTE_SIZE,
   resolveOptions,
   toSVG,
   type Crop,
@@ -22,7 +26,7 @@ const IMAGE_TYPES = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', 
 const FORMATS = ['svg', 'png', 'jpg'] as const;
 type Format = (typeof FORMATS)[number];
 
-const HELP = `Turn images into layered CMYK halftone dots, exported as SVG, PNG or JPG.
+const HELP = `Turn images into layered halftone dots, exported as SVG, PNG or JPG.
 
 Usage
   npm run halftone -- <image> [-o <file>] [options]
@@ -40,9 +44,11 @@ Options
       --scale <n>       Dot size multiplier (default ${DEFAULTS.dotScale})
       --min-dot <px>    Leave out dots with a smaller radius (default ${DEFAULTS.minDot})
       --black <0-1>     How much grey moves into black ink (default ${DEFAULTS.blackAmount})
-      --angles <list>   Screen angles for C,M,Y,K (default ${INKS.map((i) => DEFAULTS.inks[i].angle)})
+      --angles <list>   Screen angles for C,M,Y,K, or for each palette ink (CMYK default ${INKS.map((i) => DEFAULTS.inks[i].angle)})
       --colors <list>   Hex colours for C,M,Y,K
       --inks <list>     Inks to use, such as cyan,black (default all)
+      --palette <list>  Print with 2 to 6 hex colours instead of CMYK, or give a
+                        number to find that many colours in each image
       --paper <hex>     Paper colour (default ${DEFAULTS.paper})
       --max-size <px>   Shrink the long edge to this first (default 1600)
       --separate        Also write one file per ink
@@ -60,10 +66,10 @@ function toNumber(name: string, value: string): number {
   return number;
 }
 
-function toList(name: string, value: string, parts = 'C,M,Y,K'): string[] {
+function toList(name: string, value: string, parts = 'C,M,Y,K', count = 4): string[] {
   const items = value.split(',').map((item) => item.trim());
-  if (items.length !== INKS.length) {
-    throw new Error(`--${name} needs 4 values for ${parts}, got ${items.length}`);
+  if (items.length !== count) {
+    throw new Error(`--${name} needs ${count} values for ${parts}, got ${items.length}`);
   }
   return items;
 }
@@ -84,7 +90,7 @@ async function loadImage(path: string, maxSize: number, crop?: Crop): Promise<Ra
 }
 
 /** Render at the final size, so dots stay sharp however large it is. */
-async function renderFile(halftone: Halftone, format: Format, width: number | undefined, paper: boolean, ink?: Ink) {
+async function renderFile(halftone: Halftone, format: Format, width: number | undefined, paper: boolean, ink?: string) {
   // Only JPG needs paper behind a single ink, because it cannot be transparent.
   const svg = toSVG(halftone, { paper: format === 'jpg' || (paper && !ink), ...(ink && { inks: [ink] }) });
   if (format === 'svg') return svg;
@@ -118,6 +124,7 @@ async function main(): Promise<void> {
       angles: { type: 'string' },
       colors: { type: 'string' },
       inks: { type: 'string' },
+      palette: { type: 'string' },
       paper: { type: 'string' },
       'max-size': { type: 'string', default: '1600' },
       format: { type: 'string' },
@@ -138,7 +145,26 @@ async function main(): Promise<void> {
     throw new Error('Give one image or folder. Run with --help to see the options.');
   }
 
-  const angles = values.angles ? toList('angles', values.angles).map((v) => toNumber('angles', v)) : undefined;
+  // Either the colours themselves, or how many to find in each image.
+  const paletteColors = values.palette?.split(',').map((item) => item.trim());
+  const findCount = values.palette && /^\d+$/.test(values.palette) ? Number(values.palette) : undefined;
+  const paletteCount = findCount ?? paletteColors?.length;
+  if (paletteCount !== undefined) {
+    const { min, max } = PALETTE_SIZE;
+    if (paletteCount < min || paletteCount > max) {
+      throw new Error(`--palette needs ${min} to ${max} colours, got ${paletteCount}`);
+    }
+    for (const name of ['colors', 'inks', 'black'] as const) {
+      if (values[name]) throw new Error(`--${name} is for CMYK and cannot be used with --palette`);
+    }
+  }
+
+  const angleList = values.angles
+    ? paletteCount === undefined
+      ? toList('angles', values.angles)
+      : toList('angles', values.angles, 'the palette inks', paletteCount)
+    : undefined;
+  const angles = angleList?.map((v) => toNumber('angles', v));
   const colors = values.colors ? toList('colors', values.colors) : undefined;
   const chosen = values.inks?.split(',').map((item) => item.trim());
   const unknown = chosen?.find((ink) => !INKS.includes(ink as Ink));
@@ -156,13 +182,21 @@ async function main(): Promise<void> {
   if (values.paper) settings.paper = values.paper;
   INKS.forEach((ink, i) => {
     settings.inks![ink] = {
-      ...(angles && { angle: angles[i]! }),
+      ...(angles && paletteCount === undefined && { angle: angles[i]! }),
       ...(colors && { color: colors[i]! }),
       ...(chosen && { enabled: chosen.includes(ink) }),
     };
   });
+  const toPalette = (list: string[]) =>
+    list.map((color, i) => ({ color, angle: angles?.[i] ?? PALETTE_ANGLES[i] ?? 0 }));
+  if (paletteCount !== undefined) {
+    // Found colours differ for each image, so check the rest with stand-ins for now.
+    settings.palette = toPalette(findCount ? Array<string>(findCount).fill('#000000') : paletteColors!);
+  }
   const options = resolveOptions(settings);
-  const inks = INKS.filter((ink) => options.inks[ink].enabled);
+  const inks = listInks(options)
+    .filter((ink) => ink.enabled)
+    .map((ink) => ink.id);
 
   let crop: Crop | undefined;
   if (values.crop) {
@@ -215,7 +249,7 @@ async function main(): Promise<void> {
   }
   if (values.transparent && format === 'jpg') throw new Error('JPG cannot be transparent. Use PNG or SVG.');
 
-  const inkTarget = (target: string, ink: Ink) => {
+  const inkTarget = (target: string, ink: string) => {
     const extension = extname(target);
     return `${target.slice(0, -extension.length)}-${ink}${extension}`;
   };
@@ -237,8 +271,11 @@ async function main(): Promise<void> {
     const image = await loadImage(source, maxSize, crop).catch((error: Error) => {
       throw new Error(`Cannot read "${source}": ${error.message}`);
     });
-    const halftone = createHalftone(image, options);
-    const render = (ink?: Ink) => renderFile(halftone, format, outputWidth, !values.transparent, ink);
+    const halftone = createHalftone(image, {
+      ...settings,
+      ...(findCount && { palette: toPalette(findPalette(image, findCount)) }),
+    });
+    const render = (ink?: string) => renderFile(halftone, format, outputWidth, !values.transparent, ink);
     const main = await render();
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, main, { flag });
@@ -250,6 +287,7 @@ async function main(): Promise<void> {
     const dots = halftone.layers.reduce((sum, layer) => sum + layer.dots.length, 0);
     const size = format === 'svg' ? image : exportSize(halftone, outputWidth);
     console.log(`${target} (${size.width} x ${size.height}, ${dots.toLocaleString('en')} dots)`);
+    if (findCount) console.log(`  Inks: ${halftone.layers.map((layer) => layer.color).join(',')}`);
   }
 }
 

@@ -115,6 +115,21 @@ it('converts a folder to JPG, with paper behind separate inks', async () => {
   expect((await sharp(join(out, 'one-cyan.jpg')).stats()).channels[0]!.max).toBe(255);
 });
 
+it('prints with a palette and writes its inks separately', async () => {
+  const out = join(folder, 'out', 'a.svg');
+  const { code } = await run(await writeImage('a.png'), '-o', out, '--palette', '#0078bf,#ff48b0', '--separate');
+  expect(code).toBe(0);
+  expect(await readdir(join(folder, 'out'))).toEqual(['a-ink-1.svg', 'a-ink-2.svg', 'a.svg']);
+  expect(await readFile(out, 'utf8')).toContain('<g id="ink-2" fill="#ff48b0"');
+});
+
+it('finds a palette and reports its colours', async () => {
+  const target = join(folder, 'a.svg');
+  const { code, stdout } = await run(await writeImage('a.png'), '-o', target, '--palette', '3', '--angles', '0,30,60');
+  expect(code).toBe(0);
+  expect(stdout).toMatch(/Inks: #[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}/);
+});
+
 it('overwrites only with --force', async () => {
   const image = await writeImage('a.png');
   const target = join(folder, 'a.svg');
@@ -148,6 +163,10 @@ it.each([
   [['--width', '500'], '--width is only for PNG and JPG'],
   [['--format', 'png', '--width', '50000'], 'Width must be a whole number'],
   [['--format', 'jpg', '--transparent'], 'JPG cannot be transparent'],
+  [['--palette', '9'], '--palette needs 2 to 6 colours, got 9'],
+  [['--palette', '#fff,blue'], 'ink-2 color must be a hex colour'],
+  [['--palette', '3', '--angles', '0,45'], '--angles needs 3 values'],
+  [['--palette', '3', '--black', '1'], '--black is for CMYK'],
   [['--inks', 'teal'], 'Unknown ink "teal"'],
 ])('explains invalid options: %j', async (args, message) => {
   const { code, stderr } = await run(await writeImage('a.png'), ...args);
