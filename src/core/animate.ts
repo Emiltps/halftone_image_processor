@@ -14,11 +14,17 @@ export interface Keyframe {
 export interface Moment {
   from: Keyframe;
   to: Keyframe;
-  /** How far it is from one to the other, 0 to 1. */
+  /** How far it is from one to the other, 0 to 1. Eased, so it is not in step with time. */
   progress: number;
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Change by equal ratios. Going from 40 to 20 then looks as fast as going from 20 to 10. */
+const mixRatio = (a: number, b: number, t: number) => a * (b / a) ** t;
+
+/** Start and stop gently. */
+const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Length of an animation in seconds. */
 export function timelineLength(frames: readonly Keyframe[]): number {
@@ -32,7 +38,7 @@ export function frameAt(frames: readonly Keyframe[], time: number): Moment {
   for (let i = 0; i < frames.length - 1; i++) {
     const from = frames[i]!;
     if (time < start + from.seconds) {
-      return { from, to: frames[i + 1]!, progress: Math.max(0, (time - start) / from.seconds) };
+      return { from, to: frames[i + 1]!, progress: ease(Math.max(0, (time - start) / from.seconds)) };
     }
     start += from.seconds;
   }
@@ -94,7 +100,7 @@ export function createTween(image: Raster, a: HalftoneOptions, b: HalftoneOption
   const shared = {
     brightness: mix(a.brightness, b.brightness, t),
     contrast: mix(a.contrast, b.contrast, t),
-    cellSize: mix(a.cellSize, b.cellSize, t),
+    cellSize: mixRatio(a.cellSize, b.cellSize, t),
     dotScale: mix(a.dotScale, b.dotScale, t),
     minDot: mix(a.minDot, b.minDot, t),
     blackAmount: mix(a.blackAmount, b.blackAmount, t),

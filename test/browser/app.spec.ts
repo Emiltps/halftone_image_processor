@@ -354,7 +354,8 @@ test.describe('animation', () => {
   });
 
   test('the time slider shows settings between frames until something is edited', async ({ page }) => {
-    await addFrames(page, '10', '30');
+    // Spacing changes by equal ratios, so 20 is halfway.
+    await addFrames(page, '10', '40');
     await spacing(page).fill('20');
     await expect(page.locator('#stats')).toContainText('SVG');
     const between = await fingerprint(page);
