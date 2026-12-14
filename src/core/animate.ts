@@ -7,7 +7,7 @@ export interface Keyframe {
   options: HalftoneOptions;
   /** Part of the image to show, or null for all of it. */
   crop: Crop | null;
-  /** Time to the next keyframe. Ignored on the last one. */
+  /** Time to the next keyframe. On the last one, only used when the animation loops. */
   seconds: number;
 }
 
@@ -29,6 +29,11 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 /** Length of an animation in seconds. */
 export function timelineLength(frames: readonly Keyframe[]): number {
   return frames.slice(0, -1).reduce((sum, frame) => sum + frame.seconds, 0);
+}
+
+/** Return to the first keyframe after the last one, so the animation can repeat without a jump. */
+export function closeLoop(frames: readonly Keyframe[]): Keyframe[] {
+  return [...frames, ...frames.slice(0, 1)];
 }
 
 /** Find the keyframes on either side of a time. Times outside the timeline use the nearest end. */

@@ -415,6 +415,31 @@ test.describe('animation', () => {
     expect(await fingerprint(page)).toBe(last);
   });
 
+  test('loops back to the first frame until paused', async ({ page }) => {
+    await addFrames(page, '20', '30');
+    await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.3');
+    const back = page.getByLabel('Seconds from frame 2 back to frame 1');
+    await expect(back).toBeHidden();
+    await page.getByRole('checkbox', { name: 'Loop' }).check();
+    await back.fill('0.2');
+    await expect(page.locator('#clock')).toHaveText('0.0 s / 0.5 s');
+
+    await button(page, 'Frame 1').click();
+    await expect(page.locator('#stats')).toContainText('SVG');
+    const first = await fingerprint(page);
+    await scrubber(page).fill('0.5');
+    expect(await fingerprint(page)).toBe(first);
+
+    await button(page, 'Play').click();
+    await page.waitForTimeout(1500);
+    await button(page, 'Pause').click();
+    await expect(button(page, 'Play')).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'Loop' }).uncheck();
+    await expect(back).toBeHidden();
+    await expect(page.locator('#clock')).toContainText('/ 0.3 s');
+  });
+
   test('keeps times within range', async ({ page }) => {
     await addFrames(page, '20', '30');
     const seconds = page.getByLabel('Seconds from frame 1 to frame 2');
@@ -450,19 +475,39 @@ test.describe('animation', () => {
     await expect(page.locator('#video-error')).toBeEmpty();
 
     await page.getByLabel('Seconds from frame 1 to frame 2').fill('0.5');
-    const saved = page.waitForEvent('download', { timeout: 60_000 });
-    await button(page, 'Download MP4').click();
-    const result = await saved;
-    expect(result.suggestedFilename()).toBe('sample-halftone.mp4');
-    const input = new Input({
-      source: new BufferSource(new Uint8Array(await readFile(await result.path()))),
-      formats: ALL_FORMATS,
-    });
-    const track = (await input.getPrimaryVideoTrack())!;
-    expect([await track.getDisplayWidth(), await track.getDisplayHeight()]).toEqual([1920, 1440]);
+    const video = async () => {
+      const saved = page.waitForEvent('download', { timeout: 60_000 });
+      await button(page, 'Download MP4').click();
+      const result = await saved;
+      expect(result.suggestedFilename()).toBe('sample-halftone.mp4');
+      const input = new Input({
+        source: new BufferSource(new Uint8Array(await readFile(await result.path()))),
+        formats: ALL_FORMATS,
+      });
+      const track = (await input.getPrimaryVideoTrack())!;
+      return {
+        size: [await track.getDisplayWidth(), await track.getDisplayHeight()],
+        pictures: (await track.computePacketStats()).packetCount,
+        length: await input.computeDuration(),
+      };
+    };
+    const single = await video();
+    expect(single.size).toEqual([1920, 1440]);
     // 15 steps and the last frame, at 30 a second.
-    expect((await track.computePacketStats()).packetCount).toBe(16);
-    expect(await input.computeDuration()).toBeCloseTo(16 / 30, 1);
+    expect(single.pictures).toBe(16);
+    expect(single.length).toBeCloseTo(16 / 30, 1);
+
+    // A vertical loop fills a phone screen, and does not show its first picture twice.
+    await button(page, 'Frame 1').click();
+    await page.getByRole('button', { name: 'Crop image' }).click();
+    await page.getByRole('radio', { name: 'Vertical 9:16' }).check();
+    await page.getByRole('button', { name: 'Apply crop' }).click();
+    await button(page, 'Update frame').click();
+    await page.getByRole('checkbox', { name: 'Loop' }).check();
+    await page.getByLabel('Seconds from frame 2 back to frame 1').fill('0.5');
+    const loop = await video();
+    expect(loop.size).toEqual([1080, 1920]);
+    expect(loop.pictures).toBe(30);
   });
 });
 

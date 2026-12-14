@@ -171,6 +171,7 @@ function loadFrame(saved: Keyframe): void {
 
 async function downloadVideo(
   frames: Keyframe[],
+  loop: boolean,
   onProgress: (done: number) => void,
   signal: AbortSignal,
 ): Promise<string> {
@@ -180,6 +181,7 @@ async function downloadVideo(
   const { file, playsAnywhere } = await createVideo({
     size,
     length: timelineLength(frames),
+    loop,
     draw: (canvas, time) => drawFitted(canvas, animateVideo(frames, time).halftone, size),
     onProgress,
     signal,

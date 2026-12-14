@@ -1,4 +1,4 @@
-import { FRAME_SECONDS, timelineLength, type Keyframe } from '../core/index.ts';
+import { closeLoop, FRAME_SECONDS, timelineLength, type Keyframe } from '../core/index.ts';
 import { $, setText } from './dom.ts';
 
 export interface TimelineHooks {
@@ -12,7 +12,12 @@ export interface TimelineHooks {
   leave: () => void;
   drawThumbnail: (canvas: HTMLCanvasElement, frame: Keyframe) => void;
   /** Make and save the video. Returns a note for the user, if there is one. */
-  download: (frames: Keyframe[], onProgress: (done: number) => void, signal: AbortSignal) => Promise<string>;
+  download: (
+    frames: Keyframe[],
+    loop: boolean,
+    onProgress: (done: number) => void,
+    signal: AbortSignal,
+  ) => Promise<string>;
 }
 
 interface Card {
@@ -38,6 +43,7 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
   const removeButton = $<HTMLButtonElement>('#frame-remove', root);
   const playButton = $<HTMLButtonElement>('#play', root);
   const scrubber = $<HTMLInputElement>('#scrubber', root);
+  const loop = $<HTMLInputElement>('#loop', root);
   const clock = $('#clock', root);
   const downloadButton = $<HTMLButtonElement>('#download-video', root);
   const status = $('#video-status', root);
@@ -50,7 +56,11 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
   let playing = 0;
   let download: AbortController | null = null;
 
-  const frames = () => cards.map((card) => card.frame);
+  /** The frames in playing order, which ends with the first one again when looping. */
+  const frames = () => {
+    const saved = cards.map((card) => card.frame);
+    return loop.checked && saved.length > 1 ? closeLoop(saved) : saved;
+  };
 
   // Frames
 
@@ -86,7 +96,8 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
     input.step = 'any';
     input.inputMode = 'decimal';
     input.value = String(frame.seconds);
-    input.setAttribute('aria-label', `Seconds from frame ${index + 1} to frame ${index + 2}`);
+    const next = index + 1 < cards.length ? `to frame ${index + 2}` : 'back to frame 1';
+    input.setAttribute('aria-label', `Seconds from frame ${index + 1} ${next}`);
     const isValid = () => input.valueAsNumber >= FRAME_SECONDS.min && input.valueAsNumber <= FRAME_SECONDS.max;
     input.addEventListener('input', () => {
       input.setAttribute('aria-invalid', String(!isValid()));
@@ -105,7 +116,7 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
       stop();
       sync();
     });
-    label.append(input, 'sec');
+    label.append(input, index + 1 < cards.length ? 'sec' : 'sec to frame 1');
     return label;
   }
 
@@ -125,7 +136,7 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
           sync();
         });
         item.append(button);
-        if (i < cards.length - 1) item.append(secondsBox(frame, i));
+        if (i < cards.length - 1 || (loop.checked && i > 0)) item.append(secondsBox(frame, i));
         return item;
       }),
     );
@@ -210,7 +221,8 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
     const start = performance.now() - time * 1000;
     // Follow the clock, so slow images skip steps and keep their timing.
     const step = () => {
-      const next = Math.min(length, (performance.now() - start) / 1000);
+      const elapsed = (performance.now() - start) / 1000;
+      const next = loop.checked ? elapsed % length : Math.min(length, elapsed);
       playing = next < length ? requestAnimationFrame(step) : 0;
       showTime(next);
     };
@@ -219,6 +231,10 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
   }
 
   playButton.addEventListener('click', () => (playing ? pause() : play()));
+  loop.addEventListener('change', () => {
+    stop();
+    showCards();
+  });
   scrubber.addEventListener('input', () => {
     pause();
     showTime(scrubber.valueAsNumber);
@@ -238,6 +254,7 @@ export function createTimeline(root: HTMLElement, hooks: TimelineHooks): Timelin
       // Copied, so the timeline can be changed while the video is made.
       note = await hooks.download(
         structuredClone(frames()),
+        loop.checked,
         (done) => (status.textContent = `${Math.floor(done * 100)}% done`),
         current.signal,
       );

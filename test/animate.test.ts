@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  closeLoop,
   createHalftone,
   createTween,
   DEFAULTS,
@@ -49,6 +50,13 @@ describe('timeline', () => {
     expect(frames.indexOf(moment.from)).toBe(from);
     expect(frames.indexOf(moment.to)).toBe(to);
     expect(moment.progress).toBe(progress);
+  });
+
+  it('returns to the first frame in a loop', () => {
+    const loop = closeLoop(frames);
+    expect(timelineLength(loop)).toBe(12);
+    expect(frameAt(loop, 7.5)).toEqual({ from: frames[2], to: frames[0], progress: 0.5 });
+    expect(closeLoop([])).toEqual([]);
   });
 
   it('needs a frame', () => {
