@@ -23,6 +23,8 @@ Open the address it prints, then drop an image on the page. Images are processed
 
 Choose My colours to print with 2 to 6 inks of your own, as in riso or screen printing. Pick each colour yourself, or find colours in the image. Every part of the image is matched to the closest mix of those inks, including the colours they make where dots overlap. A dark ink gives deeper shadows.
 
+For the look of a hand-fed press, raise Misalignment. Each ink moves its own way, except the darkest, which keeps the picture readable. Choose Shuffle directions until you like the result. In an animation, inks slide between the places they have in each frame, so you can start them apart and let them line up.
+
 Flat photos often need more contrast to work well as dots. Brightness changes the midtones and keeps white paper clean. Crop uses the original image, so a small part of a large photo keeps its detail.
 
 Download the result as SVG to scale or edit it, or as PNG or JPG at the size you choose. Dots are drawn at the final size, so large pictures stay sharp. The limit is 12,000 pixels on the long edge and 80 megapixels in total. For print, multiply the size in inches by 300: A3 is 3508 x 4961 pixels.

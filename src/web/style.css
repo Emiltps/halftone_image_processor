@@ -362,6 +362,10 @@ output {
   accent-color: var(--text);
 }
 
+#shuffle {
+  margin: 0.75rem 0 1.25rem;
+}
+
 .remove {
   padding: 0;
   border: 0;
