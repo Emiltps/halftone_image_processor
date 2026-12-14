@@ -1,6 +1,6 @@
 # Halftone Image Processor
 
-Turn images into layered CMYK halftone dots, exported as SVG. Use it in the browser with a live preview, or from the command line for whole folders.
+Turn images into layered CMYK halftone dots, exported as SVG, PNG or JPG. Use it in the browser with a live preview, or from the command line for whole folders.
 
 ![The app showing a halftone of four coloured balls, with dot and ink controls](docs/app.png)
 
@@ -19,7 +19,7 @@ Open the address it prints, then drop an image on the page. Images are processed
 
 Flat photos often need more contrast to work well as dots. Brightness changes the midtones and keeps white paper clean. Crop uses the original image, so a small part of a large photo keeps its detail.
 
-Download the result as SVG to scale or edit it, or as JPG to share it. The JPG is twice the size of the image, up to 2400 pixels on the long edge.
+Download the result as SVG to scale or edit it, or as PNG or JPG at the size you choose. Dots are drawn at the final size, so large pictures stay sharp. The limit is 12,000 pixels on the long edge and 80 megapixels in total. For print, multiply the size in inches by 300: A3 is 3508 x 4961 pixels.
 
 ## Command line
 
@@ -30,6 +30,9 @@ npm run halftone -- photo.jpg -o photo.svg --cell 10
 # The right half, with more contrast
 npm run halftone -- photo.jpg -o half.svg --crop 0.5,0,0.5,1 --contrast 0.3
 
+# A large PNG without paper
+npm run halftone -- photo.jpg -o poster.png --width 5000 --transparent
+
 # A folder, with an extra SVG for each ink
 npm run halftone -- photos/ -o out/ --separate
 ```
@@ -37,6 +40,9 @@ npm run halftone -- photos/ -o out/ --separate
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o`, `--output` | Output file, or folder when the input is a folder | `<name>-halftone.svg` beside the image |
+| `--format` | `svg`, `png` or `jpg` | from the output file name, or `svg` |
+| `--width` | PNG or JPG width, in pixels | twice the image, up to 2400 on the long edge |
+| `--transparent` | Leave out the paper in SVG and PNG | off |
 | `--brightness` | Lighten or darken midtones, -1 to 1 | `0` |
 | `--contrast` | Strengthen or flatten tones, -1 to 1 | `0` |
 | `--crop` | Part to keep: left,top,width,height as fractions from 0 to 1 | whole image |
@@ -49,10 +55,12 @@ npm run halftone -- photos/ -o out/ --separate
 | `--inks` | Inks to use, such as `cyan,black` | all |
 | `--paper` | Paper colour | `#ffffff` |
 | `--max-size` | Shrink the long edge to this many pixels first | `1600` |
-| `--separate` | Also write one SVG per ink, without paper | off |
+| `--separate` | Also write one file per ink, without paper except in JPG | off |
 | `--force` | Overwrite existing files | off |
 
 Put quotes around hex colours, because `#` starts a comment in some shells. Join values that start with a minus sign using `=`, as in `--brightness=-0.2`.
+
+Large PNG and JPG files take longer on the command line than in the browser: a few seconds at 4,000 pixels wide, and up to a minute or so at 10,000.
 
 ## Working with the SVG
 

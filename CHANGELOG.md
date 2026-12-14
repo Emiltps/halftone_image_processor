@@ -11,5 +11,5 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - SVG export with one group per ink, or one file per ink
 - Command line tool for single images and folders
 - Browser app with live preview
-- JPG download in the browser app
 - Brightness, contrast and crop, applied before the dots are made
+- PNG and JPG export at a size you choose, with an optional transparent background for PNG and SVG

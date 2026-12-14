@@ -2,13 +2,16 @@ import {
   createHalftone,
   cropToPixels,
   DEFAULTS,
+  exportSize,
   INKS,
+  maxExportWidth,
   toSVG,
   type Crop,
   type Halftone,
   type HalftoneOptions,
   type Ink,
   type Raster,
+  type Size,
 } from '../core/index.ts';
 import { createSample } from '../sample.ts';
 import { createCropper } from './crop.ts';
@@ -200,6 +203,7 @@ $('#panel').addEventListener('reset', (event) => {
   event.preventDefault();
   options = structuredClone(DEFAULTS);
   syncControls();
+  resetExport();
   scheduleRender();
 });
 $('#panel').addEventListener('submit', (event) => event.preventDefault());
@@ -266,8 +270,7 @@ function showCropper(open: boolean): void {
   cropStart.hidden = open;
   cropStart.textContent = crop ? 'Change crop' : 'Crop image';
   cropRemove.hidden = open || !crop;
-  // The preview is out of sight while cropping, so wait until it is back.
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[id^=download]')) button.disabled = open;
+  syncExport();
 }
 
 function applyCrop(next: Crop | null): void {
@@ -293,7 +296,80 @@ document.addEventListener('keydown', (event) => {
 
 // Downloads
 
-function download(file: Blob, name: string): void {
+type Format = 'svg' | 'png' | 'jpg';
+
+const FORMAT_HINTS: Record<Format, string> = {
+  svg: 'Scales to any size, and opens in design apps.',
+  png: 'Sharp at the size you choose.',
+  jpg: 'Smaller files, easy to share.',
+};
+const widthInput = $<HTMLInputElement>('#export-width');
+const heightInput = $<HTMLInputElement>('#export-height');
+const transparent = $<HTMLInputElement>('#transparent');
+const exportError = $('#export-error');
+const downloadButton = $<HTMLButtonElement>('#download');
+const inksButton = $<HTMLButtonElement>('#download-inks');
+
+let format: Format = 'svg';
+/** Width the user typed, or null to follow the image. */
+let chosenWidth: number | null = null;
+
+function currentSize(): Size {
+  return exportSize(image, chosenWidth ?? undefined);
+}
+
+/** Refresh the export controls, leaving the box being typed in alone. */
+function syncExport(typing?: HTMLInputElement): void {
+  $('#format-hint').textContent = FORMAT_HINTS[format];
+  $('#size').hidden = format === 'svg';
+  $('#transparent-row').hidden = format === 'jpg';
+  downloadButton.textContent = `Download ${format.toUpperCase()}`;
+  inksButton.textContent = `Download each ink as ${format.toUpperCase()}`;
+
+  let valid = true;
+  try {
+    const size = currentSize();
+    if (typing !== widthInput) widthInput.value = String(size.width);
+    if (typing !== heightInput) heightInput.value = String(size.height);
+    exportError.textContent = '';
+  } catch {
+    valid = format === 'svg';
+    const max = maxExportWidth(image);
+    const maxHeight = exportSize(image, max).height;
+    exportError.textContent = valid ? '' : `Choose a size from 1 to ${max} × ${maxHeight} pixels for this image.`;
+  }
+  widthInput.setAttribute('aria-invalid', String(!valid));
+  heightInput.setAttribute('aria-invalid', String(!valid));
+  // The preview is out of sight while cropping, so wait until it is back.
+  downloadButton.disabled = inksButton.disabled = !valid || exporting || !$('#cropper').hidden;
+}
+
+let exporting = false;
+
+for (const radio of document.querySelectorAll<HTMLInputElement>('input[name=format]')) {
+  radio.addEventListener('change', () => {
+    format = radio.value as Format;
+    syncExport();
+  });
+}
+widthInput.addEventListener('input', () => {
+  chosenWidth = widthInput.valueAsNumber;
+  syncExport(widthInput);
+});
+heightInput.addEventListener('input', () => {
+  chosenWidth = Math.round((heightInput.valueAsNumber * image.width) / image.height);
+  syncExport(heightInput);
+});
+// Show the exact size once typing is finished.
+for (const input of [widthInput, heightInput]) input.addEventListener('change', () => syncExport());
+
+function resetExport(): void {
+  chosenWidth = null;
+  transparent.checked = false;
+  syncExport();
+}
+
+function save(file: Blob, name: string): void {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
@@ -302,40 +378,60 @@ function download(file: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-const svgFile = (svg: string) => new Blob([svg], { type: 'image/svg+xml' });
+async function createFile(result: Halftone, type: Format, size: Size, paper: boolean, ink?: Ink): Promise<Blob> {
+  if (type === 'svg') {
+    return new Blob([toSVG(result, { paper, ...(ink && { inks: [ink] }) })], { type: 'image/svg+xml' });
+  }
+  const canvas = document.createElement('canvas');
+  drawHalftone(canvas, result, { size, paper, ink });
+  const file = await new Promise<Blob | null>((done) =>
+    canvas.toBlob(done, type === 'png' ? 'image/png' : 'image/jpeg', 0.92),
+  );
+  canvas.width = canvas.height = 0;
+  if (!file) throw new Error('The browser returned no image');
+  return file;
+}
 
-/** Apply a pending change first, so the file always matches the controls. */
-function currentHalftone(): Halftone {
+async function exportFiles(separate: boolean): Promise<void> {
+  // Apply a pending change first, so the file always matches the controls.
   if (frame) {
     cancelAnimationFrame(frame);
     render();
   }
-  return halftone;
+  // Keep these now, in case the controls change while the files are made.
+  const result = halftone;
+  const type = format;
+  const name = imageName;
+  const size = type === 'svg' ? result : currentSize();
+  // JPG cannot be transparent, so it always has paper.
+  const paper = type === 'jpg' || (!separate && !transparent.checked);
+
+  exporting = true;
+  syncExport();
+  const button = separate ? inksButton : downloadButton;
+  button.textContent = 'Preparing…';
+  // Let the button update before the drawing blocks the page.
+  await new Promise((done) => setTimeout(done, 30));
+  let failed = false;
+  try {
+    if (separate) {
+      for (const { ink } of result.layers) {
+        save(await createFile(result, type, size, paper, ink), `${name}-${ink}.${type}`);
+      }
+    } else {
+      save(await createFile(result, type, size, paper), `${name}-halftone.${type}`);
+    }
+  } catch {
+    failed = true;
+  }
+  exporting = false;
+  syncExport();
+  if (failed) exportError.textContent = 'Your browser could not make a picture this large. Try a smaller size.';
 }
 
-$('#download').addEventListener('click', () => {
-  download(svgFile(toSVG(currentHalftone())), `${imageName}-halftone.svg`);
-});
-$('#download-jpg').addEventListener('click', () => {
-  currentHalftone();
-  // Keep the name now, in case another image is opened while this one encodes.
-  const name = `${imageName}-halftone.jpg`;
-  errorText.textContent = '';
-  preview.toBlob(
-    (file) => {
-      if (file) download(file, name);
-      else errorText.textContent = 'Your browser could not create the JPG. Try a smaller image.';
-    },
-    'image/jpeg',
-    0.92,
-  );
-});
-$('#download-inks').addEventListener('click', () => {
-  const current = currentHalftone();
-  for (const { ink } of current.layers) {
-    download(svgFile(toSVG(current, { inks: [ink], paper: false })), `${imageName}-${ink}.svg`);
-  }
-});
+downloadButton.addEventListener('click', () => void exportFiles(false));
+inksButton.addEventListener('click', () => void exportFiles(true));
 
 syncControls();
+syncExport();
 render();
